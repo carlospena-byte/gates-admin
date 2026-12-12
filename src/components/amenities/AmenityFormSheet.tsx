@@ -118,6 +118,7 @@ export function AmenityFormSheet({ open, onOpenChange, residentialId, amenityId,
   const [catalog, setCatalog] = useState<Service[]>([]);
 
   const [isActive, setIsActive] = useState(true);
+  const [isFeatured, setIsFeatured] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [capacity, setCapacity] = useState("");
@@ -142,6 +143,7 @@ export function AmenityFormSheet({ open, onOpenChange, residentialId, amenityId,
 
   const resetForm = () => {
     setIsActive(true);
+    setIsFeatured(false);
     setName("");
     setDescription("");
     setCapacity("");
@@ -185,6 +187,7 @@ export function AmenityFormSheet({ open, onOpenChange, residentialId, amenityId,
 
         const amenity = result.data;
         setIsActive(amenity.is_active);
+        setIsFeatured(amenity.is_featured);
         setName(amenity.name);
         setDescription(amenity.description ?? "");
         setCapacity(amenity.capacity != null ? String(amenity.capacity) : "");
@@ -318,6 +321,7 @@ export function AmenityFormSheet({ open, onOpenChange, residentialId, amenityId,
       name: name.trim(),
       description: description || null,
       is_active: isActive,
+      is_featured: isActive && isFeatured,
       capacity: capacity.trim() ? Number(capacity) : null,
       requires_booking: requiresBooking,
       terms: terms || null,
@@ -431,6 +435,18 @@ export function AmenityFormSheet({ open, onOpenChange, residentialId, amenityId,
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">{t("amenities.form.active.label")}</span>
                     <Switch checked={isActive} onCheckedChange={setIsActive} disabled={isSubmitting} />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium">{t("amenities.form.featured.label")}</span>
+                      <Switch
+                        checked={isActive && isFeatured}
+                        onCheckedChange={setIsFeatured}
+                        disabled={isSubmitting || !isActive}
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">{t("amenities.form.featured.hint")}</p>
                   </div>
 
                   <Input

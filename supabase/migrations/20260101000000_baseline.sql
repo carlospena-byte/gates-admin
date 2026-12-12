@@ -1288,7 +1288,7 @@ to service_role;
 -- Views
 -- ----------------------------------------------------------------------------
 
-create or replace view public.location_hierarchy as
+create or replace view public.location_hierarchy with (security_invoker = true) as
 with recursive location_tree as (
   select
     id,

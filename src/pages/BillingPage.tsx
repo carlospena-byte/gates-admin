@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { AppSidebar } from "@/components/AppSidebar";
 import { BillingKpis } from "@/components/billing/BillingKpis";
 import { BulkPayDialog } from "@/components/billing/BulkPayDialog";
+import { HistoricalBillingDialog } from "@/components/billing/HistoricalBillingDialog";
 import { ImportPaymentsDialog } from "@/components/billing/ImportPaymentsDialog";
 import { DelinquencyTable } from "@/components/billing/DelinquencyTable";
 import { InstallmentTable } from "@/components/billing/InstallmentTable";
@@ -70,6 +71,9 @@ export function BillingPage({ residentialId, role }: { residentialId: string; ro
     reload,
     recordPayments,
     importPayments,
+    importInstallments,
+    generateRange,
+    revertBatch,
     deletePayment,
     setCancelled,
     generateMonth,
@@ -82,6 +86,7 @@ export function BillingPage({ residentialId, role }: { residentialId: string; ro
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkOpen, setBulkOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [paymentId, setPaymentId] = useState<string | null>(null);
 
   const unitLabel = (unitId: string, fallback: string) => {
@@ -275,6 +280,11 @@ export function BillingPage({ residentialId, role }: { residentialId: string; ro
                   {canManage && (
                     <Button variant="outline" className="h-16 flex-1 px-5 sm:flex-none" onClick={() => setImportOpen(true)} disabled={isSubmitting}>
                       {t("billing.import.button")}
+                    </Button>
+                  )}
+                  {canManage && (
+                    <Button variant="outline" className="h-16 flex-1 px-5 sm:flex-none" onClick={() => setHistoryOpen(true)} disabled={isSubmitting}>
+                      {t("billing.backfill.button")}
                     </Button>
                   )}
                   <Button
@@ -495,6 +505,15 @@ export function BillingPage({ residentialId, role }: { residentialId: string; ro
           downloadPaymentTemplate(`plantilla-pagos-${month}.csv`, periodRows, unitLabel)
         }
         onImport={importPayments}
+      />
+
+      <HistoricalBillingDialog
+        open={historyOpen}
+        isSubmitting={isSubmitting}
+        onOpenChange={setHistoryOpen}
+        onImport={importInstallments}
+        onGenerateRange={generateRange}
+        onRevert={revertBatch}
       />
 
       <BulkPayDialog

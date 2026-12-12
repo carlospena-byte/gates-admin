@@ -9,6 +9,10 @@ import { requireSupabase } from "@/lib/supabaseClient";
 import { unwrap, wrapResult, type ApiResult } from "./apiResult";
 import { createCrudService } from "./createCrudService";
 import type { Charge, CreateChargeDto, LateFeeRecurrence, UpdateChargeDto } from "@/types/unit-wizard.types";
+import type { RangeGenerationResponse } from "@/types/billing.types";
+
+// RPCs added after the generated types are untyped, like billingService.
+const db = () => requireSupabase() as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const base = createCrudService<Charge, CreateChargeDto, UpdateChargeDto>("charges");
 
@@ -43,6 +47,25 @@ function generateInstallments(
   });
 }
 
+/** Generates every missing month in [from, to] (YYYY-MM-01); optionally without late fees. */
+function generateInstallmentsRange(
+  residentialId: string,
+  from: string,
+  to: string,
+  waiveLateFee: boolean,
+): Promise<ApiResult<RangeGenerationResponse>> {
+  return wrapResult("Failed to generate installments", () =>
+    unwrap<RangeGenerationResponse>(
+      db().rpc("generate_charge_installments_range", {
+        _residential_id: residentialId,
+        _from: from,
+        _to: to,
+        _waive_late_fee: waiveLateFee,
+      }),
+    ),
+  );
+}
+
 /** Per-residential policy: is the late fee charged once, or again every overdue month? */
 function getLateFeeRecurrence(residentialId: string): Promise<ApiResult<LateFeeRecurrence>> {
   return wrapResult("Failed to load billing settings", async () => {
@@ -71,6 +94,7 @@ export const chargeService = {
   ...base,
   unitCounts,
   generateInstallments,
+  generateInstallmentsRange,
   getLateFeeRecurrence,
   setLateFeeRecurrence,
 };

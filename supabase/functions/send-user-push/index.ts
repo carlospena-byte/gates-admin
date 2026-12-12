@@ -1,9 +1,10 @@
-// send-incident-notification
-// Pushes "your incident was updated" (status or priority changed) to the
-// person who reported it. Called only by the `notify_incident_update` database
-// trigger through pg_net, with the service-role key: the trigger already wrote
-// the in-app inbox row and decided the text, so this function just delivers it
-// to the recipient's registered devices.
+// send-user-push
+// Generic "push this title/body/data to one user": delivers a message the
+// database already decided (and already recorded in the in-app inbox) to every
+// registered device of `userId`. Called only by database triggers through
+// pg_net with the service-role key: notify_incident_update (incident status or
+// priority changed) and notify_booking_status (booking confirmed or cancelled).
+// Renamed from send-incident-notification, which only incidents used at first.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getFcmAccessToken, sendPush, type ServiceAccount } from "../_shared/fcm.ts";
 

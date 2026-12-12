@@ -248,6 +248,7 @@ export type Database = {
           description: string | null
           id: string
           is_active: boolean
+          is_featured: boolean
           location: string | null
           name: string
           opening_time: string | null
@@ -270,6 +271,7 @@ export type Database = {
           description?: string | null
           id?: string
           is_active?: boolean
+          is_featured?: boolean
           location?: string | null
           name: string
           opening_time?: string | null
@@ -292,6 +294,7 @@ export type Database = {
           description?: string | null
           id?: string
           is_active?: boolean
+          is_featured?: boolean
           location?: string | null
           name?: string
           opening_time?: string | null

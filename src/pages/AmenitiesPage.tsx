@@ -16,6 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useQuery } from "@/hooks";
 import { useI18n } from "@/i18n/useI18n";
+import { confirmActionToast } from "@/lib/confirmActionToast";
 import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
 import { useCreateIntent } from "@/lib/createIntent";
 import { amenitiesService, amenityImageService, authService } from "@/services";
@@ -74,8 +75,47 @@ export function AmenitiesPage({ residentialId, role }: { residentialId: string; 
   }, [amenities, residentialId]);
 
   const handleToggleActive = async (id: string, currentActive: boolean) => {
-    const result = await amenitiesService.update(id, { is_active: !currentActive });
+    // An inactive amenity can't be the featured one.
+    const deactivating = currentActive;
+    const result = await amenitiesService.update(id, deactivating ? { is_active: false, is_featured: false } : { is_active: true });
     if (result.success) await refetch();
+  };
+
+  const handleToggleFeatured = (amenity: { id: string; name: string; is_featured: boolean }) => {
+    const apply = async (nextFeatured: boolean) => {
+      // The DB trigger un-features the previous one when this one is set.
+      const result = await amenitiesService.update(amenity.id, { is_featured: nextFeatured });
+      if (result.success) await refetch();
+      else toast.error(result.error.message);
+    };
+
+    const confirmLabel = t("amenities.featured.confirm.action");
+    if (amenity.is_featured) {
+      confirmActionToast(
+        t("amenities.featured.confirm.unsetTitle", { label: amenity.name }),
+        t("amenities.featured.confirm.unsetDescription"),
+        confirmLabel,
+        () => apply(false),
+      );
+      return;
+    }
+
+    const current = (amenities ?? []).find((a) => a.is_featured && a.id !== amenity.id);
+    if (current) {
+      confirmActionToast(
+        t("amenities.featured.confirm.replaceTitle"),
+        t("amenities.featured.confirm.replaceDescription", { current: current.name, label: amenity.name }),
+        confirmLabel,
+        () => apply(true),
+      );
+    } else {
+      confirmActionToast(
+        t("amenities.featured.confirm.setTitle", { label: amenity.name }),
+        t("amenities.featured.confirm.setDescription"),
+        confirmLabel,
+        () => apply(true),
+      );
+    }
   };
 
   const handleDelete = (id: string, name: string) => {
@@ -127,7 +167,7 @@ export function AmenitiesPage({ residentialId, role }: { residentialId: string; 
                 </Alert>
               ) : null}
               {isLoading ? (
-                <TableSkeleton rows={4} columns={4} />
+                <TableSkeleton rows={4} columns={5} />
               ) : (
                 <Table>
                   <TableHeader>
@@ -135,6 +175,7 @@ export function AmenitiesPage({ residentialId, role }: { residentialId: string; 
                       <TableHead className="w-[56px]" />
                       <TableHead>{t("common.name")}</TableHead>
                       <TableHead className="w-[100px] text-right">{t("common.active")}</TableHead>
+                      <TableHead className="w-[110px] text-right">{t("amenities.featured.column")}</TableHead>
                       <TableHead className="w-[110px] text-right">{t("common.edit")}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -157,6 +198,14 @@ export function AmenitiesPage({ residentialId, role }: { residentialId: string; 
                           />
                         </TableCell>
                         <TableCell className="text-right">
+                          <Switch
+                            checked={a.is_featured}
+                            onCheckedChange={() => handleToggleFeatured(a)}
+                            disabled={!canManage || (!a.is_active && !a.is_featured)}
+                            aria-label={t("amenities.featured.column")}
+                          />
+                        </TableCell>
+                        <TableCell className="text-right">
                           <Button
                             size="sm"
                             variant="ghost"
@@ -176,7 +225,7 @@ export function AmenitiesPage({ residentialId, role }: { residentialId: string; 
                     ))}
                     {!amenities?.length ? (
                       <TableRow>
-                        <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
+                        <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
                           {t("dashboard.residential.amenities.empty")}
                         </TableCell>
                       </TableRow>

@@ -21,6 +21,7 @@ export interface Amenity {
   name: string;
   description: string | null;
   is_active: boolean;
+  is_featured: boolean;
   location: string | null;
   capacity: number | null;
   requires_booking: boolean;
@@ -43,6 +44,7 @@ export interface InsertAmenity {
   name: string;
   description?: string | null;
   is_active?: boolean;
+  is_featured?: boolean;
   location?: string | null;
   capacity?: number | null;
   requires_booking?: boolean;
@@ -63,6 +65,7 @@ export interface UpdateAmenity {
   name?: string;
   description?: string | null;
   is_active?: boolean;
+  is_featured?: boolean;
   location?: string | null;
   capacity?: number | null;
   requires_booking?: boolean;

@@ -132,3 +132,54 @@ export interface PaymentImportResponse {
   results: PaymentImportRowResult[];
   payment_ids: string[];
 }
+
+/** One row sent to import_charge_installments (historical debt; see the migration). */
+export interface InstallmentImportRow {
+  /** 1-based line in the uploaded file (header excluded), echoed back in results. */
+  row: number;
+  unit?: string;
+  charge?: string;
+  /** YYYY-MM */
+  period?: string;
+  /** Blank = what the charge's rules give that unit today. */
+  amount?: number;
+  /** YYYY-MM-DD; blank = the charge's due day in that month. */
+  due_date?: string;
+  /** Already paid against this installment; > 0 also records a payment. */
+  paid_amount?: number;
+  paid_on?: string;
+  method?: PaymentMethod;
+  notes?: string;
+}
+
+export type InstallmentImportError =
+  | "unit_not_found"
+  | "unit_ambiguous"
+  | "charge_not_found"
+  | "charge_ambiguous"
+  | "future_period"
+  | "invalid_amount"
+  | "exceeds_amount"
+  | "invalid_method"
+  | "invalid_value"
+  | "duplicate";
+
+export interface InstallmentImportRowResult {
+  row: number;
+  ok: boolean;
+  error?: InstallmentImportError;
+  installment_id?: string | null;
+  amount?: number;
+}
+
+export interface InstallmentImportResponse {
+  batch_id: string;
+  results: InstallmentImportRowResult[];
+  installment_ids: string[];
+}
+
+export interface RangeGenerationResponse {
+  batch_id: string;
+  count: number;
+  months: number;
+}

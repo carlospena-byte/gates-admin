@@ -58,7 +58,7 @@ const ALIASES: Record<string, Column> = {
   notes: "notas",
 };
 
-const METHODS: Record<string, PaymentMethod> = {
+export const METHODS: Record<string, PaymentMethod> = {
   efectivo: "cash",
   cash: "cash",
   transferencia: "transfer",
@@ -69,7 +69,7 @@ const METHODS: Record<string, PaymentMethod> = {
   other: "other",
 };
 
-function normalizeHeader(value: string): string {
+export function normalizeHeader(value: string): string {
   return value
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -79,7 +79,7 @@ function normalizeHeader(value: string): string {
 }
 
 /** "$1,234.50", "1.234,50" and "1234,5" all -> number; anything else -> NaN. */
-function parseAmount(raw: string): number {
+export function parseAmount(raw: string): number {
   let text = raw.replace(/[$\s]/g, "");
   if (!text) return NaN;
   const lastComma = text.lastIndexOf(",");
@@ -95,7 +95,7 @@ function parseAmount(raw: string): number {
 }
 
 /** YYYY-MM-DD or DD/MM/YYYY -> YYYY-MM-DD; anything else -> null. */
-function parseDate(raw: string): string | null {
+export function parseDate(raw: string): string | null {
   const text = raw.trim();
   let year: number;
   let month: number;
@@ -114,7 +114,7 @@ function parseDate(raw: string): string | null {
 }
 
 /** YYYY-MM, YYYY-MM-DD or MM/YYYY -> YYYY-MM; anything else -> null. */
-function parsePeriod(raw: string): string | null {
+export function parsePeriod(raw: string): string | null {
   const text = raw.trim();
   let match = /^(\d{4})-(\d{1,2})(?:-\d{1,2})?$/.exec(text);
   let year: string;

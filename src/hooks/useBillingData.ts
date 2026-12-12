@@ -15,6 +15,8 @@ import type {
   HistoryFilters,
   Installment,
   NewChargePayment,
+  InstallmentImportResponse,
+  InstallmentImportRow,
   PaymentImportResponse,
   PaymentImportRow,
 } from "@/types/billing.types";
@@ -149,6 +151,76 @@ export function useBillingData(residentialId: string) {
     [residentialId, refreshAll, t],
   );
 
+  /** Validates (dryRun) or loads historical installments; null when the call itself failed. */
+  const importInstallments = useCallback(
+    async (
+      rows: InstallmentImportRow[],
+      dryRun: boolean,
+      waiveLateFee: boolean,
+    ): Promise<InstallmentImportResponse | null> => {
+      setIsSubmitting(true);
+      const result = await billingService.importInstallments(residentialId, rows, dryRun, waiveLateFee);
+      setIsSubmitting(false);
+
+      if (!result.success) {
+        toast.error(result.error.message);
+        return null;
+      }
+
+      if (!dryRun) {
+        toast.success(t("billing.backfill.toast.imported", { count: result.data.installment_ids.length }));
+        await refreshAll();
+      }
+      return result.data;
+    },
+    [residentialId, refreshAll, t],
+  );
+
+  /** Generates every missing month in [fromMonth, toMonth] (YYYY-MM); returns the batch id or null. */
+  const generateRange = useCallback(
+    async (fromMonth: string, toMonth: string, waiveLateFee: boolean): Promise<string | null> => {
+      setIsSubmitting(true);
+      const result = await chargeService.generateInstallmentsRange(
+        residentialId,
+        monthToPeriod(fromMonth),
+        monthToPeriod(toMonth),
+        waiveLateFee,
+      );
+      setIsSubmitting(false);
+
+      if (!result.success) {
+        toast.error(result.error.message);
+        return null;
+      }
+
+      toast.success(
+        t("billing.backfill.toast.generated", { count: result.data.count, months: result.data.months }),
+      );
+      await refreshAll();
+      return result.data.batch_id;
+    },
+    [residentialId, refreshAll, t],
+  );
+
+  /** Undoes the last import / range generation. */
+  const revertBatch = useCallback(
+    async (batchId: string): Promise<boolean> => {
+      setIsSubmitting(true);
+      const result = await billingService.revertBatch(residentialId, batchId);
+      setIsSubmitting(false);
+
+      if (!result.success) {
+        toast.error(result.error.message);
+        return false;
+      }
+
+      toast.success(t("billing.backfill.toast.reverted", { count: result.data }));
+      await refreshAll();
+      return true;
+    },
+    [residentialId, refreshAll, t],
+  );
+
   const deletePayment = useCallback(
     async (paymentId: string): Promise<boolean> => {
       setIsSubmitting(true);
@@ -215,6 +287,9 @@ export function useBillingData(residentialId: string) {
     reload: refreshAll,
     recordPayments,
     importPayments,
+    importInstallments,
+    generateRange,
+    revertBatch,
     deletePayment,
     setCancelled,
     generateMonth,

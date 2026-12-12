@@ -15,6 +15,8 @@ import type {
   HistoryFilters,
   Installment,
   NewChargePayment,
+  InstallmentImportResponse,
+  InstallmentImportRow,
   PaymentImportResponse,
   PaymentImportRow,
 } from "@/types/billing.types";
@@ -126,6 +128,38 @@ function importPayments(
   });
 }
 
+/**
+ * Validates (dryRun) or loads historical installments (and the payments
+ * already made) in one transaction. Invalid rows come back in `results`.
+ */
+function importInstallments(
+  residentialId: string,
+  rows: InstallmentImportRow[],
+  dryRun: boolean,
+  waiveLateFee: boolean,
+): Promise<ApiResult<InstallmentImportResponse>> {
+  return wrapResult("Failed to import installments", () =>
+    unwrap<InstallmentImportResponse>(
+      db().rpc("import_charge_installments", {
+        _residential_id: residentialId,
+        _rows: rows,
+        _dry_run: dryRun,
+        _waive_late_fee: waiveLateFee,
+      }),
+    ),
+  );
+}
+
+/** Undoes an installment import or range generation; returns installments removed. */
+function revertBatch(residentialId: string, batchId: string): Promise<ApiResult<number>> {
+  return wrapResult("Failed to revert batch", async () => {
+    const count = await unwrap<number>(
+      db().rpc("revert_billing_batch", { _residential_id: residentialId, _batch: batchId }),
+    );
+    return Number(count ?? 0);
+  });
+}
+
 function deletePayment(id: string): Promise<ApiResult<void>> {
   return wrapResult("Failed to delete payment", () => unwrap<void>(db().from("charge_payments").delete().eq("id", id)));
 }
@@ -166,6 +200,8 @@ export const billingService = {
   getByBooking,
   addPayments,
   importPayments,
+  importInstallments,
+  revertBatch,
   deletePayment,
   setCancelled,
   getSummary,

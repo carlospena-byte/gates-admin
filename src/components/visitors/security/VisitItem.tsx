@@ -5,7 +5,7 @@
  * entry/exit action is its sibling, so the two never nest.
  */
 
-import { IconChevronRight, IconClock, IconFileAlert, IconFileCheck, IconLogin2, IconLogout2 } from "@tabler/icons-react";
+import { IconChevronRight, IconClock, IconFileAlert, IconFileCheck, IconLogin2, IconLogout2, IconUser } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useI18n } from "@/i18n/useI18n";
@@ -63,8 +63,11 @@ export function VisitItem({ visitor, unit, selected, busy, canCheckInOut, onOpen
         onClick={onOpen}
         aria-label={`${t("security.visits.detail.title")}: ${name}`}
         aria-current={selected || undefined}
-        className="group flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded-gates-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className="group flex min-h-11 min-w-0 flex-1 items-start gap-3 rounded-gates-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
+        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gates-accent text-gates-text-brand">
+          <IconUser className="size-6" />
+        </span>
         <div className="grid min-w-0 flex-1 gap-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:gap-5">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -105,7 +108,7 @@ export function VisitItem({ visitor, unit, selected, busy, canCheckInOut, onOpen
               {t("security.visits.exit")}
             </Button>
           ) : (
-            <Button className="w-full border-gates-brand text-gates-text-brand" size="lg" variant="outline" disabled={busy} onClick={onEnter}>
+            <Button className="w-full" size="lg" disabled={busy} onClick={onEnter}>
               <IconLogin2 aria-hidden />
               {t("security.visits.enter")}
             </Button>

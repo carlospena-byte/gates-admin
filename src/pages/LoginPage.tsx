@@ -92,13 +92,17 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <div className="grid h-[640px] w-full max-w-5xl md:grid-cols-2">
-        {/* Left panel — brand visual */}
-        <div className="relative hidden overflow-hidden rounded-gates-lg bg-gates-brand md:block">
-          <img
-            src="/login-neighborhood.webp"
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover"
-          />
+        {/* Left panel — brand: inverse wordmark + connected "oo" symbol (Figma · Vecinoo / Identidad de marca) */}
+        <div className="relative hidden flex-col justify-between overflow-hidden rounded-gates-lg bg-gates-brand p-10 text-gates-text-inverse md:flex">
+          <p className="text-5xl font-semibold tracking-tight">vecinoo</p>
+          <svg viewBox="0 0 159 96" fill="none" stroke="currentColor" strokeWidth="14.4" aria-hidden className="mx-auto w-44">
+            <circle cx="48" cy="48" r="40.8" />
+            <circle cx="110.4" cy="48" r="40.8" />
+          </svg>
+          <div className="space-y-1">
+            <p className="text-2xl font-semibold tracking-tight">{t("login.brand.tagline")}</p>
+            <p className="text-sm opacity-80">vecino.app</p>
+          </div>
         </div>
 
         {/* Right panel — sign in form */}

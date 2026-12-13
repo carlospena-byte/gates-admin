@@ -33,6 +33,7 @@ import { useQuery } from "@/hooks/useQuery";
 import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "@/i18n/useI18n";
 import { fromIso, toIso } from "@/lib/date-iso";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { cn } from "@/lib/utils";
 import { residentialService, visitorService, type UnitWithOwner } from "@/services";
 import type { ResidentialRole } from "@/types/database.types";
@@ -42,6 +43,8 @@ import { VisitDetail } from "./VisitDetail";
 import { VisitFilters } from "./VisitFilters";
 import { VisitItem } from "./VisitItem";
 import { QrScannerDialog } from "./QrScannerDialog";
+import { ScanResultHero } from "./ScanResultHero";
+import { useOnline } from "./useOnline";
 import { parseAccessCode, qrVerdict, type QrVerdict } from "./qrAccess";
 import { countActiveFilters, EMPTY_FILTERS, unitInfo, type SecurityFilters } from "./securityVisits";
 import { useMediaQuery } from "./useMediaQuery";
@@ -103,6 +106,7 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
 
   const isTablet = useMediaQuery("(min-width: 768px)");
   const isWide = useMediaQuery("(min-width: 1280px)");
+  const online = useOnline();
 
   const { data: residential } = useQuery(() => residentialService.getById(props.residentialId), {
     enabled: Boolean(props.residentialId),
@@ -170,9 +174,9 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
   };
 
   const tabs: { id: SecurityTab; label: string }[] = [
-    { id: "today", label: t("security.visits.tabs.today") },
+    { id: "today", label: t("security.visits.tabs.today", { count: buckets.today.length }) },
     { id: "inside", label: t("security.visits.tabs.inside", { count: buckets.inside.length }) },
-    { id: "upcoming", label: t("security.visits.tabs.upcoming") },
+    { id: "upcoming", label: t("security.visits.tabs.upcoming", { count: buckets.upcoming.length }) },
   ];
   const moreActive = tab === "history" || tab === "frequent";
   const tabTitle =
@@ -209,7 +213,7 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
       <AppSidebar userEmail={props.userEmail ?? undefined} residentialId={props.residentialId} role="security" onSignOut={props.onSignOut} showUserMenu />
 
       <div className="flex">
-        <main className="min-w-0 flex-1 px-4 pb-6 pt-4 md:px-6">
+        <main className="min-w-0 flex-1 px-4 pb-32 pt-4 md:px-6 md:pb-6">
           {/* Header */}
           <header className="mb-4">
             <div className="flex items-center justify-between gap-3">
@@ -218,14 +222,17 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
                 {residential?.name && <p className="truncate text-sm text-gates-text-secondary">{residential.name}</p>}
               </div>
               <div className="flex shrink-0 items-center gap-2">
+              <StatusBadge tone={online ? "success" : "warning"} className="px-3 py-1.5 text-xs font-semibold">
+                {t(online ? "security.visits.online" : "security.visits.offline")}
+              </StatusBadge>
               {canCheckInOut && (
-                <Button variant="outline" onClick={() => setScanOpen(true)}>
+                <Button variant="outline" className="hidden md:inline-flex" onClick={() => setScanOpen(true)}>
                   <IconQrcode aria-hidden />
                   {t("security.visits.scan.button")}
                 </Button>
               )}
               {props.canCreate && (
-                <Button onClick={props.onNew}>
+                <Button className="hidden md:inline-flex" onClick={props.onNew}>
                   <IconPlus aria-hidden />
                   {t("security.visits.new")}
                 </Button>
@@ -291,7 +298,7 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
                 aria-selected={tab === item.id}
                 onClick={() => setTab(item.id)}
                 className={cn(
-                  "min-h-11 min-w-0 flex-1 truncate rounded-full px-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "min-h-11 min-w-0 flex-1 truncate rounded-full px-1 text-[13px] font-semibold sm:px-2 sm:text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   tab === item.id ? "bg-gates-surface text-gates-text-brand shadow-gates-card" : "text-gates-text-secondary",
                 )}
               >
@@ -304,7 +311,7 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
                   type="button"
                   aria-label={t("security.visits.tabs.more")}
                   className={cn(
-                    "flex min-h-11 w-12 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex min-h-11 w-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     moreActive ? "bg-gates-surface text-gates-text-brand shadow-gates-card" : "text-gates-text-secondary",
                   )}
                 >
@@ -404,6 +411,24 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
         </SheetContent>
       </Sheet>
 
+      {/* Phone action dock: scan + register stay under the thumb */}
+      {(canCheckInOut || props.canCreate) && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex gap-3 rounded-t-gates-lg border-t border-gates-border bg-gates-surface p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-gates-floating md:hidden">
+          {canCheckInOut && (
+            <Button size="lg" className="min-w-0 flex-1" onClick={() => setScanOpen(true)}>
+              <IconQrcode className="!size-6" aria-hidden />
+              {t("security.visits.scan.button")}
+            </Button>
+          )}
+          {props.canCreate && (
+            <Button size="lg" variant="secondary" onClick={props.onNew}>
+              <IconPlus className="!size-5" aria-hidden />
+              {t("security.visits.register")}
+            </Button>
+          )}
+        </div>
+      )}
+
       <QrScannerDialog open={scanOpen} onOpenChange={setScanOpen} onScan={(raw) => void handleScan(raw)} />
 
       {/* QR result: visit details with the entry action, or why the QR was rejected */}
@@ -413,29 +438,51 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
             <SheetTitle>{t("security.visits.scan.title")}</SheetTitle>
             <SheetDescription className="sr-only">{t("security.visits.scan.hint")}</SheetDescription>
           </SheetHeader>
-          {scanResult?.kind === "ok" && (
-            <VisitDetail
-              visitor={scanResult.visitor}
-              unit={unitInfo(scanResult.visitor.unit_id, units, locations)}
-              inviterRole={scanResult.visitor.invited_by ? staffRoles.get(scanResult.visitor.invited_by) : undefined}
-              busy={props.isSubmitting}
-              canCheckInOut={canCheckInOut}
-              onEnter={() => void admitScanned(scanResult.visitor.id)}
-              onExit={() => undefined}
-              onPickPhoto={(source) => pickPhoto(scanResult.visitor.id, source)}
-              onViewPhoto={() => void viewPhoto(scanResult.visitor)}
-            />
-          )}
-          {scanResult && scanResult.kind !== "ok" && (
-            <div className="space-y-4">
-              <p role="alert" className="rounded-gates-md bg-gates-subtle p-4 text-base font-semibold text-gates-text-primary">
-                {t(`security.visits.scan.reject.${scanResult.kind === "unknown" ? "unknown" : scanResult.verdict}` as MessageKey, {
-                  name: scanResult.kind === "rejected" ? (scanResult.visitor.name ?? t("visitors.table.pendingRegistration")) : "",
-                })}
-              </p>
-              <Button className="w-full" variant="outline" onClick={() => setScanResult(null)}>
-                {t("common.close")}
-              </Button>
+          {scanResult && (
+            <div className="space-y-5">
+              <ScanResultHero
+                ok={scanResult.kind === "ok"}
+                title={t(scanResult.kind === "ok" ? "security.visits.scan.ok.title" : "security.visits.scan.invalid.title")}
+                subtitle={
+                  scanResult.kind === "ok"
+                    ? t("security.visits.scan.ok.subtitle")
+                    : t(`security.visits.scan.reject.${scanResult.kind === "unknown" ? "unknown" : scanResult.verdict}` as MessageKey, {
+                        name: scanResult.kind === "rejected" ? (scanResult.visitor.name ?? t("visitors.table.pendingRegistration")) : "",
+                      })
+                }
+              />
+              {scanResult.kind === "ok" && (
+                <VisitDetail
+                  visitor={scanResult.visitor}
+                  unit={unitInfo(scanResult.visitor.unit_id, units, locations)}
+                  inviterRole={scanResult.visitor.invited_by ? staffRoles.get(scanResult.visitor.invited_by) : undefined}
+                  busy={props.isSubmitting}
+                  canCheckInOut={canCheckInOut}
+                  onEnter={() => void admitScanned(scanResult.visitor.id)}
+                  onExit={() => undefined}
+                  onPickPhoto={(source) => pickPhoto(scanResult.visitor.id, source)}
+                  onViewPhoto={() => void viewPhoto(scanResult.visitor)}
+                />
+              )}
+              <div className="flex flex-col gap-2">
+                <Button
+                  className="w-full"
+                  size="lg"
+                  variant={scanResult.kind === "ok" ? "outline" : "default"}
+                  onClick={() => {
+                    setScanResult(null);
+                    setScanOpen(true);
+                  }}
+                >
+                  <IconQrcode aria-hidden />
+                  {t("security.visits.scan.again")}
+                </Button>
+                {scanResult.kind !== "ok" && (
+                  <Button className="w-full" variant="outline" onClick={() => setScanResult(null)}>
+                    {t("common.close")}
+                  </Button>
+                )}
+              </div>
             </div>
           )}
         </SheetContent>

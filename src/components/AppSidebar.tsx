@@ -83,6 +83,10 @@ interface AppSidebarProps {
   onSettings?: () => void;
   /** Show navigation links and user menu */
   showUserMenu?: boolean;
+  /** Hide the phone top bar; the page then renders its own header and opens the menu via `mobileMenuOpen`. */
+  hideMobileBar?: boolean;
+  mobileMenuOpen?: boolean;
+  onMobileMenuOpenChange?: (open: boolean) => void;
 }
 
 interface NavItem {
@@ -592,9 +596,14 @@ export function AppSidebar({
   onProfile,
   onSettings,
   showUserMenu = false,
+  hideMobileBar = false,
+  mobileMenuOpen,
+  onMobileMenuOpenChange,
 }: AppSidebarProps) {
   const { locale, setLocale, t } = useI18n();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [internalMobileOpen, setInternalMobileOpen] = useState(false);
+  const mobileOpen = mobileMenuOpen ?? internalMobileOpen;
+  const setMobileOpen = onMobileMenuOpenChange ?? setInternalMobileOpen;
   const [paletteOpen, setPaletteOpen] = useState(false);
   const collapsed = useSidebarCollapsed();
   const currentRoute = getCurrentRoute();
@@ -734,6 +743,15 @@ export function AppSidebar({
         />
       )}
       {/* Mobile top bar */}
+      {hideMobileBar ? (
+        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+          <SheetContent side="left" className="w-72 p-0 lg:hidden">
+            <Sidebar className="w-full border-none">
+              <SidebarBody {...sharedProps} onNavigate={() => setMobileOpen(false)} />
+            </Sidebar>
+          </SheetContent>
+        </Sheet>
+      ) : (
       <div className={"sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-border/20 bg-background/70 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/40 lg:hidden"}>
         <BrandMark />
         <div className="flex items-center gap-2">
@@ -758,6 +776,7 @@ export function AppSidebar({
         </Sheet>
         </div>
       </div>
+      )}
 
       {/* Desktop floating sidebar card */}
       {collapsed ? (

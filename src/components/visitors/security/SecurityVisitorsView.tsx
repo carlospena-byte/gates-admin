@@ -10,7 +10,9 @@ import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   IconAdjustmentsHorizontal,
+  IconDoorEnter,
   IconDots,
+  IconHome,
   IconPlus,
   IconQrcode,
   IconSearch,
@@ -34,6 +36,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "@/i18n/useI18n";
 import { fromIso, toIso } from "@/lib/date-iso";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { NotificationsBell } from "@/components/dashboard/NotificationsBell";
 import { cn } from "@/lib/utils";
 import { residentialService, visitorService, type UnitWithOwner } from "@/services";
 import type { ResidentialRole } from "@/types/database.types";
@@ -107,6 +110,7 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
   const isTablet = useMediaQuery("(min-width: 768px)");
   const isWide = useMediaQuery("(min-width: 1280px)");
   const online = useOnline();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const { data: residential } = useQuery(() => residentialService.getById(props.residentialId), {
     enabled: Boolean(props.residentialId),
@@ -173,12 +177,12 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
     await props.onCheckOut(id);
   };
 
-  const tabs: { id: SecurityTab; label: string }[] = [
-    { id: "today", label: t("security.visits.tabs.today", { count: buckets.today.length }) },
-    { id: "inside", label: t("security.visits.tabs.inside", { count: buckets.inside.length }) },
-    { id: "upcoming", label: t("security.visits.tabs.upcoming", { count: buckets.upcoming.length }) },
+  const tabs: { id: SecurityTab; label: string; count: number }[] = [
+    { id: "today", label: t("security.visits.tabs.today"), count: buckets.today.length },
+    { id: "inside", label: t("security.visits.tabs.inside"), count: buckets.inside.length },
+    { id: "history", label: t("security.visits.tabs.exits"), count: buckets.history.length },
   ];
-  const moreActive = tab === "history" || tab === "frequent";
+  const moreActive = tab === "upcoming" || tab === "frequent";
   const tabTitle =
     tab === "history" ? t("visitors.tabs.historyPlain") : tab === "frequent" ? t("visitors.type.frequent") : null;
 
@@ -210,10 +214,10 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
 
   return (
     <div className="min-h-screen lg:pl-64">
-      <AppSidebar userEmail={props.userEmail ?? undefined} residentialId={props.residentialId} role="security" onSignOut={props.onSignOut} showUserMenu />
+      <AppSidebar userEmail={props.userEmail ?? undefined} residentialId={props.residentialId} role="security" onSignOut={props.onSignOut} showUserMenu hideMobileBar mobileMenuOpen={menuOpen} onMobileMenuOpenChange={setMenuOpen} />
 
       <div className="flex">
-        <main className="min-w-0 flex-1 px-4 pb-32 pt-4 md:px-6 md:pb-6">
+        <main className="min-w-0 flex-1 px-4 pb-44 pt-4 md:px-6 lg:pb-6">
           {/* Header */}
           <header className="mb-4">
             <div className="flex items-center justify-between gap-3">
@@ -225,14 +229,17 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
               <StatusBadge tone={online ? "success" : "warning"} className="px-3 py-1.5 text-xs font-semibold">
                 {t(online ? "security.visits.online" : "security.visits.offline")}
               </StatusBadge>
+              <div className="lg:hidden">
+                <NotificationsBell residentialId={props.residentialId} role="security" />
+              </div>
               {canCheckInOut && (
-                <Button variant="outline" className="hidden md:inline-flex" onClick={() => setScanOpen(true)}>
+                <Button variant="outline" className="hidden lg:inline-flex" onClick={() => setScanOpen(true)}>
                   <IconQrcode aria-hidden />
                   {t("security.visits.scan.button")}
                 </Button>
               )}
               {props.canCreate && (
-                <Button className="hidden md:inline-flex" onClick={props.onNew}>
+                <Button className="hidden lg:inline-flex" onClick={props.onNew}>
                   <IconPlus aria-hidden />
                   {t("security.visits.new")}
                 </Button>
@@ -298,11 +305,19 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
                 aria-selected={tab === item.id}
                 onClick={() => setTab(item.id)}
                 className={cn(
-                  "min-h-11 min-w-0 flex-1 truncate rounded-full px-1 text-[13px] font-semibold sm:px-2 sm:text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-1 text-[13px] font-semibold sm:px-2 sm:text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   tab === item.id ? "bg-gates-surface text-gates-text-brand shadow-gates-card" : "text-gates-text-secondary",
                 )}
               >
-                {item.label}
+                <span className="truncate">{item.label}</span>
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[11px] font-semibold sm:px-2 sm:text-xs",
+                    tab === item.id ? "bg-gates-brand text-gates-text-inverse" : "bg-gates-accent text-gates-text-primary",
+                  )}
+                >
+                  {item.count}
+                </span>
               </button>
             ))}
             <DropdownMenu>
@@ -311,7 +326,7 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
                   type="button"
                   aria-label={t("security.visits.tabs.more")}
                   className={cn(
-                    "flex min-h-11 w-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex min-h-11 w-9 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     moreActive ? "bg-gates-surface text-gates-text-brand shadow-gates-card" : "text-gates-text-secondary",
                   )}
                 >
@@ -319,8 +334,8 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem className="min-h-11" onClick={() => setTab("history")}>
-                  {t("visitors.tabs.historyPlain")}
+                <DropdownMenuItem className="min-h-11" onClick={() => setTab("upcoming")}>
+                  {t("security.visits.tabs.upcoming")} ({buckets.upcoming.length})
                 </DropdownMenuItem>
                 <DropdownMenuItem className="min-h-11" onClick={() => setTab("frequent")}>
                   {t("visitors.type.frequent")}
@@ -411,21 +426,44 @@ export function SecurityVisitorsView(props: SecurityVisitorsViewProps) {
         </SheetContent>
       </Sheet>
 
-      {/* Phone action dock: scan + register stay under the thumb */}
+      {/* Phone action dock: scan + register under the thumb, plus the three nav shortcuts */}
       {(canCheckInOut || props.canCreate) && (
-        <div className="fixed inset-x-0 bottom-0 z-30 flex gap-3 rounded-t-gates-lg border-t border-gates-border bg-gates-surface p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-gates-floating md:hidden">
-          {canCheckInOut && (
-            <Button size="lg" className="min-w-0 flex-1" onClick={() => setScanOpen(true)}>
-              <IconQrcode className="!size-6" aria-hidden />
-              {t("security.visits.scan.button")}
-            </Button>
-          )}
-          {props.canCreate && (
-            <Button size="lg" variant="secondary" onClick={props.onNew}>
-              <IconPlus className="!size-5" aria-hidden />
-              {t("security.visits.register")}
-            </Button>
-          )}
+        <div className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 rounded-t-gates-lg border-t border-gates-border bg-gates-surface p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-gates-floating lg:hidden">
+          <div className="flex gap-3">
+            {canCheckInOut && (
+              <Button size="lg" className="min-w-0 flex-1" onClick={() => setScanOpen(true)}>
+                <IconQrcode className="!size-6" aria-hidden />
+                {t("security.visits.scan.button")}
+              </Button>
+            )}
+            {props.canCreate && (
+              <Button size="lg" variant="secondary" onClick={props.onNew}>
+                <IconPlus className="!size-5" aria-hidden />
+                {t("security.visits.register")}
+              </Button>
+            )}
+          </div>
+          <nav aria-label={t("security.visits.nav.label")} className="flex">
+            {[
+              { id: "visits", label: t("visitors.title"), Icon: IconHome, active: tab === "today", onClick: () => setTab("today") },
+              { id: "inside", label: t("security.visits.tabs.inside"), Icon: IconDoorEnter, active: tab === "inside", onClick: () => setTab("inside") },
+              { id: "more", label: t("security.visits.nav.more"), Icon: IconDots, active: false, onClick: () => setMenuOpen(true) },
+            ].map(({ id, label, Icon, active, onClick }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={onClick}
+                aria-current={active || undefined}
+                className={cn(
+                  "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-gates-md text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  active ? "font-semibold text-gates-text-brand" : "font-medium text-gates-text-secondary",
+                )}
+              >
+                <Icon className="size-6" aria-hidden />
+                {label}
+              </button>
+            ))}
+          </nav>
         </div>
       )}
 

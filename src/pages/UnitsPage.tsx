@@ -29,6 +29,8 @@ export function UnitsPage({ residentialId, role }: { residentialId: string; role
     reload,
     deleteUnit,
     toggleActive,
+    limitReached,
+    unitLimit,
   } = useUnitManagerData(residentialId, true, true);
 
   const handleUnitManagerOpenChange = (open: boolean) => {
@@ -53,7 +55,7 @@ export function UnitsPage({ residentialId, role }: { residentialId: string; role
                 <Button variant="outline" size="icon" aria-label={t("common.refresh")} onClick={reload} disabled={isLoading}>
                   <IconRefresh className="h-4 w-4" />
                 </Button>
-                {canManage && <Button onClick={() => setUnitManagerOpen(true)}>{t("units.actions.addUnit")}</Button>}
+                {canManage && <Button onClick={() => setUnitManagerOpen(true)} disabled={limitReached} title={limitReached ? t("units.limit.reached", { limit: unitLimit ?? "" }) : undefined}>{t("units.actions.addUnit")}</Button>}
               </div>
             </CardHeader>
             <CardContent>

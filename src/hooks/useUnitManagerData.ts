@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
+  residentialService,
   unitService,
   unitTypeService,
   locationService,
@@ -43,18 +44,33 @@ export function useUnitManagerData(residentialId: string, open: boolean, showLis
   const [addonTypes, setAddonTypes] = useState<AddonType[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [unitLimit, setUnitLimit] = useState<number | null>(null);
+  const [unitCount, setUnitCount] = useState(0);
 
   const reload = useCallback(async () => {
     setIsLoading(true);
 
-    const [typesResult, locationsResult, locationTypesResult, addonItemsResult, addonTypesResult] =
+    const [
+      typesResult,
+      locationsResult,
+      locationTypesResult,
+      addonItemsResult,
+      addonTypesResult,
+      residentialResult,
+      countResult,
+    ] =
       await Promise.all([
         unitTypeService.list(residentialId),
         locationService.list(residentialId),
         locationTypeService.list(residentialId),
         addonItemService.listByResidential(residentialId),
         addonTypeService.list(residentialId),
+        residentialService.getById(residentialId),
+        unitService.countByResidential(residentialId),
       ]);
+
+    if (residentialResult.success) setUnitLimit(residentialResult.data?.unit_limit ?? null);
+    if (countResult.success) setUnitCount(countResult.data);
 
     const unitsResult = showList
       ? await unitService.listWithRelations(residentialId)
@@ -103,6 +119,9 @@ export function useUnitManagerData(residentialId: string, open: boolean, showLis
         setIsSubmitting(false);
         if (unitResult.error?.code === "23505") {
           toast.error(translate("toast.unit.duplicate"));
+        } else if (/unit_limit_reached/.test(unitResult.error?.message ?? "")) {
+          toast.error(translate("toast.unit.limitReached", { limit: unitLimit ?? "" }));
+          await reload();
         } else {
           toast.error(unitResult.error?.message || "Failed to create unit");
         }
@@ -118,7 +137,7 @@ export function useUnitManagerData(residentialId: string, open: boolean, showLis
       setIsSubmitting(false);
       return true;
     },
-    [residentialId, reload],
+    [residentialId, reload, unitLimit],
   );
 
   const updateUnit = useCallback(
@@ -208,6 +227,9 @@ export function useUnitManagerData(residentialId: string, open: boolean, showLis
     addonTypes,
     isLoading,
     isSubmitting,
+    unitLimit,
+    unitCount,
+    limitReached: unitLimit !== null && unitCount >= unitLimit,
     reload,
     createUnit,
     updateUnit,

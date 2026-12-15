@@ -25,7 +25,6 @@ import type { ResidentialRole } from "@/types/database.types";
 import type { Location } from "@/types/unit-wizard.types";
 import type {
   CreateVisitorDto,
-  NotificationChannel,
   ProviderKind,
   VisitorRole,
   VisitorWithInviter,
@@ -53,13 +52,6 @@ export interface DeliveryVisitFormPayload {
   notes: string;
   idPhoto: File | null;
   invitedBy: string | null;
-}
-
-export interface FastlaneVisitFormPayload {
-  unitId: string;
-  phone: string;
-  visitDate: string;
-  notes: string;
 }
 
 export function useVisitorManagerData(residentialId: string) {
@@ -164,13 +156,15 @@ export function useVisitorManagerData(residentialId: string) {
         name: payload.name,
         phone: payload.phone || null,
         plate: payload.plate || null,
-        // Admin-registered visits start now (entry time = creation time)
-        // and end when the admin registers the exit (check-out).
+        // Gate visits start now and end at the end of the day.
         valid_from: now.toISOString(),
         valid_until: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59).toISOString(),
-        visit_type: "frequent",
-        visitor_role: payload.visitorRole,
-        notes: payload.notes || null,
+        visit_type: "gate",
+        // The resident never reported this visit: it waits for their answer
+        // (push + approve/deny card in the app) instead of checking in.
+        status: "awaiting_approval",
+        // Registered at the gate without a prior report from the resident.
+        notes: [translate("visitors.walkin.tag"), payload.notes].filter(Boolean).join(" · "),
       };
 
       const result = await visitorService.create(dto);
@@ -183,9 +177,9 @@ export function useVisitorManagerData(residentialId: string) {
 
       await attachIdPhoto(result.data.id, payload.idPhoto);
 
-      // Entry is logged at creation time, so the visit starts "inside".
-      const checkInResult = await accessLogService.checkIn(result.data.id, residentialId);
-      if (!checkInResult.success) toast.error(checkInResult.error.message);
+      // Entry is NOT logged yet: the resident approves or denies from the app,
+      // then the guard checks the visitor in.
+      await accessLogService.requestGateApproval(result.data.id);
 
       toast.success(translate("toast.visitor.registered"));
       await reload();
@@ -229,42 +223,6 @@ export function useVisitorManagerData(residentialId: string) {
       return true;
     },
     [residentialId, reload, attachIdPhoto],
-  );
-
-  const createFastlaneVisit = useCallback(
-    async (payload: FastlaneVisitFormPayload): Promise<VisitorWithInviter | null> => {
-      setIsSubmitting(true);
-
-      const result = await visitorService.createFastlane({
-        residentialId,
-        unitId: payload.unitId,
-        phone: payload.phone,
-        visitDate: payload.visitDate,
-        notes: payload.notes || null,
-      });
-
-      setIsSubmitting(false);
-
-      if (!result.success) {
-        toast.error(result.error.message);
-        return null;
-      }
-
-      await reload();
-      return result.data;
-    },
-    [residentialId, reload],
-  );
-
-  const sendFastlaneNotification = useCallback(
-    async (visitId: string, channel: NotificationChannel) => {
-      const result = await visitorService.sendNotification({ visitId, channel });
-      if (!result.success) {
-        return { notificationSent: false, error: result.error.message };
-      }
-      return result.data;
-    },
-    [],
   );
 
   const deleteVisitor = useCallback(
@@ -351,8 +309,6 @@ export function useVisitorManagerData(residentialId: string) {
     reload,
     createFrequentVisit,
     createDeliveryVisit,
-    createFastlaneVisit,
-    sendFastlaneNotification,
     deleteVisitor,
     cancelVisitor,
     uploadIdPhoto,

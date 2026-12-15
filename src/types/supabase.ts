@@ -1727,6 +1727,48 @@ export type Database = {
           },
         ]
       }
+      residential_price_history: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          id: string
+          price_note: string | null
+          price_per_unit_override: number | null
+          residential_id: string
+        }
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          id?: string
+          price_note?: string | null
+          price_per_unit_override?: number | null
+          residential_id: string
+        }
+        Update: {
+          changed_by?: string | null
+          created_at?: string
+          id?: string
+          price_note?: string | null
+          price_per_unit_override?: number | null
+          residential_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "residential_price_history_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "residential_price_history_residential_id_fkey"
+            columns: ["residential_id"]
+            isOneToOne: false
+            referencedRelation: "residentials"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       residentials: {
         Row: {
           address: string | null
@@ -1740,6 +1782,8 @@ export type Database = {
           owner_user_id: string | null
           plan_id: string | null
           plan_type: string | null
+          price_note: string | null
+          price_per_unit_override: number | null
         }
         Insert: {
           address?: string | null
@@ -1753,6 +1797,8 @@ export type Database = {
           owner_user_id?: string | null
           plan_id?: string | null
           plan_type?: string | null
+          price_note?: string | null
+          price_per_unit_override?: number | null
         }
         Update: {
           address?: string | null
@@ -1765,6 +1811,8 @@ export type Database = {
           owner_user_id?: string | null
           plan_id?: string | null
           plan_type?: string | null
+          price_note?: string | null
+          price_per_unit_override?: number | null
           code?: string
         }
         Relationships: [

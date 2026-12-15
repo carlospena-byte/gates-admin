@@ -252,6 +252,7 @@ export function VisitorsPage({ residentialId, role }: { residentialId: string; r
   if (role === "security") {
     const filters: SecurityFilters = { type: visitTypeFilter, invitedBy: invitedByQuery, doc: docFilter };
     return (
+      <>
       <SecurityVisitorsView
         residentialId={residentialId}
         userEmail={session?.user?.email}
@@ -261,7 +262,7 @@ export function VisitorsPage({ residentialId, role }: { residentialId: string; r
         staffRoles={staffRoles}
         isLoading={isLoading}
         isSubmitting={isSubmitting}
-        canCreate={canManage}
+        canCreate={canCheckInOut}
         canCheckInOut={canCheckInOut}
         search={searchQuery}
         onSearchChange={setSearchQuery}
@@ -279,6 +280,15 @@ export function VisitorsPage({ residentialId, role }: { residentialId: string; r
         onUploadIdPhoto={uploadIdPhoto}
         onSignOut={() => authService.signOut()}
       />
+      <AddFrequentVisitSheet
+        open={activeSheet === "frequent"}
+        onOpenChange={(open) => setActiveSheet(open ? "frequent" : null)}
+        units={units}
+        locations={locations}
+        isSubmitting={isSubmitting}
+        onCreate={handleCreateFrequent}
+      />
+      </>
     );
   }
 
@@ -338,6 +348,7 @@ export function VisitorsPage({ residentialId, role }: { residentialId: string; r
                     <SelectItem value="frequent">{t("visitors.type.frequent")}</SelectItem>
                     <SelectItem value="delivery">{t("visitors.type.delivery")}</SelectItem>
                     <SelectItem value="fastlane">{t("visitors.type.fastlane")}</SelectItem>
+                    <SelectItem value="gate">{t("visitors.type.gate")}</SelectItem>
                   </SelectContent>
                 </Select>
                 <Input

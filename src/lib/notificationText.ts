@@ -7,10 +7,12 @@ type Translate = (key: MessageKey, params?: Record<string, string | number>) => 
 
 const TITLE_BY_KIND: Record<string, MessageKey> = {
   booking_cancelled_paid: "notifications.title.bookingCancelledPaid",
+  incident_cancelled: "notifications.title.incidentCancelled",
 };
 
 const NEXT_STEPS_BY_KIND: Record<string, MessageKey> = {
   booking_cancelled_paid: "notifications.next.bookingCancelledPaid",
+  incident_cancelled: "notifications.next.incidentCancelled",
 };
 
 export function alertTitle(t: Translate, alert: AdminAlert): string {

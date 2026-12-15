@@ -4,7 +4,7 @@
  */
 
 import { requireSupabase } from "@/lib/supabaseClient";
-import { wrapResult, type ApiResult } from "./apiResult";
+import { unwrap, wrapResult, type ApiResult } from "./apiResult";
 
 /** 4-10 characters, digits and uppercase letters only. */
 export const RESIDENTIAL_CODE_RE = /^[0-9A-Z]{4,10}$/;
@@ -15,33 +15,65 @@ export interface CreateResidentialParams {
   lat: number;
   lng: number;
   code: string;
-  planId: string;
+  /** Agreed price per unit/mo; omit to use the list price. */
+  pricePerUnitOverride?: number;
+  priceNote?: string;
   ownerEmail: string;
   ownerFirstName?: string;
   ownerLastName?: string;
 }
 
-async function createResidential(params: CreateResidentialParams): Promise<ApiResult<{ residentialId: string; code: string }>> {
-  return wrapResult("Failed to create residential", async () => {
-    const { data, error } = await requireSupabase().functions.invoke<{ residentialId: string; code: string }>(
-      "create-residential",
-      { body: params },
-    );
-    if (error) {
-      let message = error.message;
-      const ctx = (error as { context?: unknown }).context;
-      if (ctx instanceof Response) {
-        try {
-          message = String(((await ctx.json()) as { error?: string }).error ?? message);
-        } catch {
-          /* keep default */
-        }
+async function invokeFunction<T>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await requireSupabase().functions.invoke<T>(name, { body });
+  if (error) {
+    let message = error.message;
+    const ctx = (error as { context?: unknown }).context;
+    if (ctx instanceof Response) {
+      try {
+        message = String(((await ctx.json()) as { error?: string }).error ?? message);
+      } catch {
+        /* keep default */
       }
-      throw new Error(message);
     }
-    if (!data) throw new Error("No response from create-residential");
-    return data;
+    throw new Error(message);
+  }
+  if (!data) throw new Error(`No response from ${name}`);
+  return data;
+}
+
+async function createResidential(params: CreateResidentialParams): Promise<ApiResult<{ residentialId: string; code: string }>> {
+  return wrapResult("Failed to create residential", () =>
+    invokeFunction<{ residentialId: string; code: string }>("create-residential", { ...params }),
+  );
+}
+
+/** Changes the owner's sign-in email (auth + profile). Rejects with "email_taken" if another account has it. */
+async function updateOwnerEmail(residentialId: string, email: string): Promise<ApiResult<{ email: string }>> {
+  return wrapResult("Failed to update owner email", () =>
+    invokeFunction<{ email: string }>("update-residential-owner-email", { residentialId, email }),
+  );
+}
+
+export type PriceHistoryEntry = {
+  id: string;
+  /** null = list price */
+  price_per_unit_override: number | null;
+  price_note: string | null;
+  created_at: string;
+  profiles: { email: string | null } | null;
+};
+
+async function listPriceHistory(residentialId: string): Promise<ApiResult<PriceHistoryEntry[]>> {
+  return wrapResult("Failed to load price history", async () => {
+    const rows = await unwrap<PriceHistoryEntry[]>(
+      requireSupabase()
+        .from("residential_price_history")
+        .select("id, price_per_unit_override, price_note, created_at, profiles!residential_price_history_changed_by_fkey(email)")
+        .eq("residential_id", residentialId)
+        .order("created_at", { ascending: false }),
+    );
+    return rows ?? [];
   });
 }
 
-export const platformResidentialService = { create: createResidential };
+export const platformResidentialService = { create: createResidential, updateOwnerEmail, listPriceHistory };

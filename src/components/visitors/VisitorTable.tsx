@@ -32,6 +32,7 @@ import type { RecurrenceDay, VisitorStatus, VisitorWithInviter } from "@/types/v
 
 const STATUS_TONES: Record<VisitorStatus, StatusTone> = {
   pending_registration: "warning",
+  awaiting_approval: "warning",
   scheduled: "info",
   active: "info",
   inside: "success",

@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { AppSidebar } from "@/components/AppSidebar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { NewResidentialSheet } from "@/components/admin/NewResidentialSheet";
+import { ResidentialFormSheet } from "@/components/admin/ResidentialFormSheet";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,7 +12,9 @@ import { TableSkeleton } from "@/components/LoadingStates";
 import { Pagination } from "@/components/Pagination";
 import { navigateToPlatformResidentialDetail } from "@/config/routes";
 import { usePaginatedSortedData } from "@/hooks/usePaginatedSortedData";
-import { authService, residentialService, type ResidentialWithOwner } from "@/services";
+import { formatCurrency } from "@/lib/utils";
+import { effectivePricePerUnit } from "@/lib/planPricing";
+import { authService, platformBillingService, residentialService, type ResidentialWithOwner } from "@/services";
 import { useSession } from "@/state/useSession";
 import { useI18n } from "@/i18n/useI18n";
 
@@ -43,7 +45,11 @@ export function PlatformResidentialsPage() {
 
   const handleToggleActive = async (residential: ResidentialWithOwner) => {
     setTogglingId(residential.id);
-    const result = await residentialService.update(residential.id, { is_active: !residential.is_active });
+    // Turning a residential back on grants a grace window until its next billing cycle,
+    // so the nightly job doesn't deactivate it again for an overdue invoice right away.
+    const result = residential.is_active
+      ? await residentialService.update(residential.id, { is_active: false })
+      : await platformBillingService.reactivate(residential.id);
     setTogglingId(null);
 
     if (!result.success) {
@@ -89,7 +95,7 @@ export function PlatformResidentialsPage() {
             </div>
             <Button onClick={() => setNewOpen(true)}>{t("platformAdmin.residentials.new.button")}</Button>
           </div>
-          <NewResidentialSheet open={newOpen} onOpenChange={setNewOpen} onCreated={() => void load()} />
+          <ResidentialFormSheet open={newOpen} onOpenChange={setNewOpen} onSaved={() => void load()} />
 
           <Card>
             <CardHeader>
@@ -114,7 +120,7 @@ export function PlatformResidentialsPage() {
                       <TableRow>
                         <TableHead>{t("common.name")}</TableHead>
                         <TableHead>{t("common.owner")}</TableHead>
-                        <TableHead>{t("platformAdmin.residentials.plan")}</TableHead>
+                        <TableHead>{t("platformAdmin.residentials.pricePerUnit")}</TableHead>
                         <TableHead className="w-[110px]">{t("common.active")}</TableHead>
                         <TableHead className="w-[120px] text-right">{t("dashboard.platform.open")}</TableHead>
                       </TableRow>
@@ -127,7 +133,7 @@ export function PlatformResidentialsPage() {
                             {r.profiles?.email ?? "—"}
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground">
-                            {r.platform_plans?.name ?? r.plan_type ?? "—"}
+                            {formatCurrency(effectivePricePerUnit(r.price_per_unit_override))}
                           </TableCell>
                           <TableCell>
                             <Switch

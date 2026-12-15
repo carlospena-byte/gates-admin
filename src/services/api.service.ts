@@ -21,8 +21,7 @@ export * from "./apiResult";
 // ============================================================================
 
 export type ResidentialWithOwner = Residential & {
-  profiles: Pick<Profile, "email"> | null;
-  platform_plans: { name: string } | null;
+  profiles: Pick<Profile, "email" | "first_name" | "last_name"> | null;
 };
 
 export type PlatformAdminWithProfile = {
@@ -170,7 +169,7 @@ export const residentialService = {
       const rows = await unwrap<ResidentialWithOwner[]>(
         requireSupabase()
           .from("residentials")
-          .select("*, profiles!residentials_owner_user_id_fkey(email), platform_plans(name)")
+          .select("*, profiles!residentials_owner_user_id_fkey(email, first_name, last_name)")
           .order("created_at", { ascending: false }),
       );
       return rows ?? [];
@@ -182,7 +181,7 @@ export const residentialService = {
       unwrap<ResidentialWithOwner | null>(
         requireSupabase()
           .from("residentials")
-          .select("*, profiles!residentials_owner_user_id_fkey(email), platform_plans(name)")
+          .select("*, profiles!residentials_owner_user_id_fkey(email, first_name, last_name)")
           .eq("id", id)
           .maybeSingle(),
       ),

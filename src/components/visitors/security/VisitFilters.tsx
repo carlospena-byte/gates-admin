@@ -44,6 +44,7 @@ export function VisitFilters({ value, resultCount, onChange, onDone }: VisitFilt
     { value: "frequent", label: t("visitors.type.frequent") },
     { value: "delivery", label: t("visitors.type.delivery") },
     { value: "fastlane", label: t("visitors.type.fastlane") },
+    { value: "gate", label: t("visitors.type.gate") },
   ];
   const docOptions: { value: DocFilter; label: string }[] = [
     { value: "all", label: t("security.visits.filters.doc.all") },

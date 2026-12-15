@@ -10,10 +10,10 @@ import { LoginPage } from "@/pages/LoginPage";
 import { PlatformDashboardPage } from "@/pages/PlatformDashboardPage";
 import { PlatformResidentialsPage } from "@/pages/PlatformResidentialsPage";
 import { PlatformResidentialDetailPage } from "@/pages/PlatformResidentialDetailPage";
-import { PlatformPlansPage } from "@/pages/PlatformPlansPage";
 import { PlatformProvidersPage } from "@/pages/PlatformProvidersPage";
 import { PlatformAmenitiesCatalogPage } from "@/pages/PlatformAmenitiesCatalogPage";
 import { PlatformAdminsPage } from "@/pages/PlatformAdminsPage";
+import { PlatformBillingPage } from "@/pages/PlatformBillingPage";
 import { PlatformAuditLogPage } from "@/pages/PlatformAuditLogPage";
 import { PlatformAppSettingsPage } from "@/pages/PlatformAppSettingsPage";
 import { ResidentialDashboardPage } from "@/pages/ResidentialDashboardPage";
@@ -224,14 +224,6 @@ export default function App() {
       navigateTo("platformResidentials");
     }
 
-    if (currentRoute === "platformPlans") {
-      return (
-        <AppFrame>
-          <PlatformPlansPage />
-        </AppFrame>
-      );
-    }
-
     if (currentRoute === "platformProviders") {
       return (
         <AppFrame>
@@ -252,6 +244,14 @@ export default function App() {
       return (
         <AppFrame>
           <PlatformAdminsPage />
+        </AppFrame>
+      );
+    }
+
+    if (currentRoute === "platformBilling") {
+      return (
+        <AppFrame>
+          <PlatformBillingPage />
         </AppFrame>
       );
     }

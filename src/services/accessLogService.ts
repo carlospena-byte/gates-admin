@@ -33,7 +33,7 @@ async function checkIn(
         .from("visitors")
         .update({ status: "inside" })
         .eq("id", visitorId)
-        .in("status", ["pending_registration", "scheduled", "active"])
+        .in("status", ["pending_registration", "awaiting_approval", "scheduled", "active"])
         .select("id"),
     );
     if (claimed.length === 0) throw new Error("This visit was already used or is no longer valid");
@@ -57,6 +57,15 @@ async function checkIn(
       console.error("Failed to send check-in push notification", error);
     }
   });
+}
+
+/** Asks the unit's residents (push) to approve or deny a walk-in at the gate. */
+async function requestGateApproval(visitorId: string): Promise<void> {
+  try {
+    await requireSupabase().functions.invoke("notify-visitor-checkin", { body: { visitorId, event: "gate_request" } });
+  } catch (error) {
+    console.error("Failed to send gate approval push notification", error);
+  }
 }
 
 async function checkOut(visitorId: string): Promise<ApiResult<void>> {
@@ -119,4 +128,4 @@ async function listByVisitors(visitorIds: string[]): Promise<ApiResult<AccessLog
   });
 }
 
-export const accessLogService = { checkIn, checkOut, listByVisitors };
+export const accessLogService = { checkIn, checkOut, listByVisitors, requestGateApproval };

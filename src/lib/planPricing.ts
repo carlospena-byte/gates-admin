@@ -1,12 +1,22 @@
-import type { PlatformPlan } from "@/types/database.types";
+/**
+ * Single public price (same as the vecinoo.app landing): no plans.
+ * Keep LIST_PRICE_PER_UNIT / MIN_MONTHLY_PRICE in sync with vecinoo-landing/index.html.
+ */
+export const LIST_PRICE_PER_UNIT = 3.5;
+export const MIN_MONTHLY_PRICE = 140;
 
 /**
- * monthly total = max(base_price + price_per_unit * unitCount, min_monthly_price)
+ * Lowest per-unit price an admin may agree with a residential. Keep in sync
+ * with MIN_PRICE_PER_UNIT in supabase/functions/create-residential/index.ts.
  */
-export function computeMonthlyPrice(
-  plan: Pick<PlatformPlan, "base_price" | "price_per_unit" | "min_monthly_price">,
-  unitCount: number,
-): number {
-  const raw = plan.base_price + plan.price_per_unit * unitCount;
-  return Math.max(raw, plan.min_monthly_price);
+export const MIN_NEGOTIATED_PRICE_PER_UNIT = 1;
+
+/** Agreed price per unit for a residential: its negotiated price, else the list price. */
+export function effectivePricePerUnit(pricePerUnitOverride?: number | null): number {
+  return pricePerUnitOverride ?? LIST_PRICE_PER_UNIT;
+}
+
+/** monthly total = max(pricePerUnit * unitCount, MIN_MONTHLY_PRICE) */
+export function computeMonthlyPrice(unitCount: number, pricePerUnitOverride?: number | null): number {
+  return Math.max(effectivePricePerUnit(pricePerUnitOverride) * unitCount, MIN_MONTHLY_PRICE);
 }

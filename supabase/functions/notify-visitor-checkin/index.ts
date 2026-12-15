@@ -15,6 +15,9 @@ const FCM_SERVICE_ACCOUNT_JSON = Deno.env.get("FCM_SERVICE_ACCOUNT_JSON")!;
 
 interface RequestBody {
   visitorId: string;
+  // "gate_request": a walk-in the resident did not report is waiting at the
+  // gate — ask them to approve or deny. Default: the visitor just checked in.
+  event?: "gate_request";
 }
 
 interface ServiceAccount {
@@ -141,7 +144,13 @@ async function handle(req: Request): Promise<Response> {
     return Response.json({ sent: 0, failed: 0, invalidTokensRemoved: 0 });
   }
 
-  if (visitor.visit_type === "frequent" && !visitor.notify_on_arrival) {
+  const isGateRequest = requestBody.event === "gate_request";
+  if (isGateRequest && visitor.status !== "awaiting_approval") {
+    // Already answered (or cancelled) — don't ask again.
+    return Response.json({ sent: 0, failed: 0, invalidTokensRemoved: 0 });
+  }
+
+  if (!isGateRequest && visitor.visit_type === "frequent" && !visitor.notify_on_arrival) {
     // The resident opted out of "Avisarme al llegar" for this frequent visit.
     return Response.json({ sent: 0, failed: 0, invalidTokensRemoved: 0 });
   }
@@ -166,14 +175,23 @@ async function handle(req: Request): Promise<Response> {
     return Response.json({ sent: 0, failed: 0, invalidTokensRemoved: 0 });
   }
 
-  const title = "Tu visita está en camino";
-  const body = visitor.name
-    ? `${visitor.name} ya ingresó y va en camino a tu unidad`
-    : "Tu visita ya ingresó y va en camino a tu unidad";
-  const data = { type: "visitor_checkin", visitorId: visitor.id, residential_id: visitor.residential_id };
+  const title = isGateRequest ? "Tienes una visita en caseta" : "Tu visita está en camino";
+  const body = isGateRequest
+    ? visitor.name
+      ? `${visitor.name} está en caseta. Autoriza o rechaza su entrada`
+      : "Hay una visita en caseta. Autoriza o rechaza su entrada"
+    : visitor.name
+      ? `${visitor.name} ya ingresó y va en camino a tu unidad`
+      : "Tu visita ya ingresó y va en camino a tu unidad";
+  const data = {
+    type: isGateRequest ? "visit_at_gate" : "visitor_checkin",
+    visitorId: visitor.id,
+    unit_id: visitor.unit_id,
+    residential_id: visitor.residential_id,
+  };
   await recordNotifications(
     serviceClient,
-    userIds.map((userId) => ({ userId, residentialId: visitor.residential_id, type: "visitor_checkin", title, body, data })),
+    userIds.map((userId) => ({ userId, residentialId: visitor.residential_id, type: isGateRequest ? "visit_at_gate" : "visitor_checkin", title, body, data })),
   );
 
   const { data: tokenRows, error: tokensError } = await serviceClient

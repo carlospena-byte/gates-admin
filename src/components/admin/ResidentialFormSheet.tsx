@@ -1,0 +1,305 @@
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { Spinner } from "@/components/LoadingStates";
+import { GoogleMapPicker } from "@/components/GoogleMapPicker";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { formatCurrency } from "@/lib/utils";
+import { LIST_PRICE_PER_UNIT, MIN_MONTHLY_PRICE, MIN_NEGOTIATED_PRICE_PER_UNIT } from "@/lib/planPricing";
+import { useI18n } from "@/i18n/useI18n";
+import {
+  platformResidentialService,
+  profileService,
+  residentialService,
+  RESIDENTIAL_CODE_RE,
+  type ResidentialWithOwner,
+} from "@/services";
+
+const DEFAULT_CENTER = { lat: 18.4861, lng: -69.9312 };
+
+/**
+ * Create (no `residential`) or edit (`residential` given) form. Same fields in both modes;
+ * in edit mode the owner's email is read-only because it is their sign-in identity.
+ */
+export function ResidentialFormSheet({
+  open,
+  onOpenChange,
+  onSaved,
+  residential,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSaved: () => void;
+  residential?: ResidentialWithOwner | null;
+}) {
+  const { t } = useI18n();
+  const isEdit = !!residential;
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [code, setCode] = useState("");
+  const [agreedPrice, setAgreedPrice] = useState(String(LIST_PRICE_PER_UNIT));
+  const [priceNote, setPriceNote] = useState("");
+  const [ownerEmail, setOwnerEmail] = useState("");
+  const [ownerFirstName, setOwnerFirstName] = useState("");
+  const [ownerLastName, setOwnerLastName] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !residential) return;
+    setName(residential.name);
+    setAddress(residential.address ?? "");
+    setLocation(
+      residential.location_lat != null && residential.location_lng != null
+        ? { lat: residential.location_lat, lng: residential.location_lng }
+        : null,
+    );
+    setCode(residential.code);
+    setAgreedPrice(String(residential.price_per_unit_override ?? LIST_PRICE_PER_UNIT));
+    setPriceNote(residential.price_note ?? "");
+    setOwnerEmail(residential.profiles?.email ?? "");
+    setOwnerFirstName(residential.profiles?.first_name ?? "");
+    setOwnerLastName(residential.profiles?.last_name ?? "");
+    setError(null);
+  }, [open, residential]);
+
+  const handleLocation = useCallback((v: { lat: number; lng: number }) => setLocation(v), []);
+  const codeValid = RESIDENTIAL_CODE_RE.test(code);
+  const agreedPriceNumber = agreedPrice.trim() ? Number(agreedPrice) : LIST_PRICE_PER_UNIT;
+  const agreedPriceInvalid =
+    !Number.isFinite(agreedPriceNumber) || agreedPriceNumber < MIN_NEGOTIATED_PRICE_PER_UNIT;
+  // A negotiated (non-list) price needs a reason; when editing, a changed price needs its own new reason.
+  const adjusted = !agreedPriceInvalid && agreedPriceNumber !== LIST_PRICE_PER_UNIT;
+  const originalPrice = residential ? (residential.price_per_unit_override ?? LIST_PRICE_PER_UNIT) : LIST_PRICE_PER_UNIT;
+  const priceChanged = isEdit && agreedPriceNumber !== originalPrice;
+  const noteMissing = adjusted && !priceNote.trim();
+  const noteStale = adjusted && priceChanged && priceNote.trim() === (residential?.price_note ?? "").trim();
+  const noteError = noteMissing
+    ? t("platformAdmin.residentials.agreedPrice.noteRequired")
+    : noteStale
+      ? t("platformAdmin.residentials.agreedPrice.noteChanged")
+      : null;
+  const emailChanged = isEdit && ownerEmail.trim().toLowerCase() !== (residential?.profiles?.email ?? "").toLowerCase();
+  const canSubmit =
+    !agreedPriceInvalid &&
+    !noteError &&
+    name.trim() && address.trim() && location && codeValid && /\S+@\S+\.\S+/.test(ownerEmail) && !isSubmitting;
+  const ownerEmailHint = isEdit && emailChanged ? t("platformAdmin.residentials.edit.ownerEmailHint") : null;
+
+  const submitEdit = async () => {
+    if (!location || !residential) return;
+    setIsSubmitting(true);
+    setError(null);
+    if (emailChanged) {
+      const emailResult = await platformResidentialService.updateOwnerEmail(residential.id, ownerEmail.trim());
+      if (!emailResult.success) {
+        setIsSubmitting(false);
+        setError(
+          emailResult.error.message === "email_taken"
+            ? t("platformAdmin.residentials.edit.emailTaken")
+            : emailResult.error.message,
+        );
+        return;
+      }
+    }
+    const result = await residentialService.update(residential.id, {
+      name: name.trim(),
+      address: address.trim(),
+      location_lat: location.lat,
+      location_lng: location.lng,
+      code,
+      price_per_unit_override: agreedPriceNumber === LIST_PRICE_PER_UNIT ? null : agreedPriceNumber,
+      price_note: adjusted ? priceNote.trim() : null,
+    });
+    if (!result.success) {
+      setIsSubmitting(false);
+      setError(
+        /residentials_code_unique|duplicate key/i.test(result.error.message)
+          ? t("platformAdmin.residentials.new.codeTaken")
+          : result.error.message,
+      );
+      return;
+    }
+    if (residential.owner_user_id) {
+      const profile = await profileService.updateProfile(residential.owner_user_id, {
+        first_name: ownerFirstName.trim() || null,
+        last_name: ownerLastName.trim() || null,
+      });
+      if (!profile.success) {
+        setIsSubmitting(false);
+        setError(profile.error.message);
+        return;
+      }
+    }
+    setIsSubmitting(false);
+    toast.success(t("platformAdmin.residentials.edit.saved", { name: name.trim() }));
+    onOpenChange(false);
+    onSaved();
+  };
+
+  const submit = async () => {
+    if (isEdit) return submitEdit();
+    if (!location) return;
+    setIsSubmitting(true);
+    setError(null);
+    const result = await platformResidentialService.create({
+      name: name.trim(),
+      address: address.trim(),
+      lat: location.lat,
+      lng: location.lng,
+      code,
+      // Only store an override when it differs from the list price.
+      pricePerUnitOverride: agreedPriceNumber === LIST_PRICE_PER_UNIT ? undefined : agreedPriceNumber,
+      priceNote: adjusted ? priceNote.trim() : undefined,
+      ownerEmail: ownerEmail.trim(),
+      ownerFirstName: ownerFirstName.trim() || undefined,
+      ownerLastName: ownerLastName.trim() || undefined,
+    });
+    setIsSubmitting(false);
+    if (!result.success) {
+      setError(result.error.message === "code_taken" ? t("platformAdmin.residentials.new.codeTaken") : result.error.message);
+      return;
+    }
+    toast.success(t("platformAdmin.residentials.new.created", { name: name.trim() }));
+    setName("");
+    setAddress("");
+    setLocation(null);
+    setCode("");
+    setAgreedPrice(String(LIST_PRICE_PER_UNIT));
+    setPriceNote("");
+    setOwnerEmail("");
+    setOwnerFirstName("");
+    setOwnerLastName("");
+    onOpenChange(false);
+    onSaved();
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-4xl">
+        <SheetHeader>
+          <SheetTitle>{isEdit ? t("platformAdmin.residentials.edit.title") : t("platformAdmin.residentials.new.title")}</SheetTitle>
+          <SheetDescription>
+            {isEdit ? t("platformAdmin.residentials.edit.description") : t("platformAdmin.residentials.new.description")}
+          </SheetDescription>
+        </SheetHeader>
+        <div className="space-y-8 py-6">
+          {error ? (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <section className="space-y-4">
+            <h3 className="text-sm font-semibold">{t("platformAdmin.residentials.new.section.owner")}</h3>
+            <div className="grid gap-4 md:grid-cols-3">
+              <Input
+                label={t("common.firstName")}
+                value={ownerFirstName}
+                onChange={(e) => setOwnerFirstName(e.target.value)}
+                disabled={isSubmitting}
+              />
+              <Input
+                label={t("common.lastName")}
+                value={ownerLastName}
+                onChange={(e) => setOwnerLastName(e.target.value)}
+                disabled={isSubmitting}
+              />
+              <Input
+                label={t("common.email")}
+                value={ownerEmail}
+                onChange={(e) => setOwnerEmail(e.target.value)}
+                autoComplete="off"
+                disabled={isSubmitting}
+              />
+            </div>
+            {ownerEmailHint ? <p className="text-xs text-muted-foreground">{ownerEmailHint}</p> : null}
+          </section>
+
+          <section className="space-y-4">
+            <h3 className="text-sm font-semibold">{t("platformAdmin.residentials.new.section.residential")}</h3>
+            <div className="grid gap-6 md:grid-cols-2">
+              <div className="space-y-4">
+                <Input label={t("common.name")} value={name} onChange={(e) => setName(e.target.value)} disabled={isSubmitting} />
+                <div className="space-y-1">
+                  <Input
+                    label={t("platformAdmin.residentials.new.code")}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 10))}
+                    autoComplete="off"
+                    disabled={isSubmitting}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t("platformAdmin.residentials.new.codeHint")}
+                    {isEdit ? ` ${t("platformAdmin.residentials.edit.codeChangeHint")}` : ""}
+                  </p>
+                </div>
+                <Input
+                  label={t("platformAdmin.residentials.new.fullAddress")}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  disabled={isSubmitting}
+                />
+                <p className="text-xs text-muted-foreground">{t("platformAdmin.residentials.new.mapHint")}</p>
+              </div>
+              <GoogleMapPicker
+                apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}
+                value={location}
+                onChange={handleLocation}
+                onAddressSelect={setAddress}
+                defaultCenter={DEFAULT_CENTER}
+              />
+            </div>
+          </section>
+
+          <section className="space-y-4">
+            <h3 className="text-sm font-semibold">{t("platformAdmin.residentials.new.section.plan")}</h3>
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="space-y-1">
+                <Input
+                  label={t("platformAdmin.residentials.agreedPrice.label")}
+                  type="number"
+                  min={MIN_NEGOTIATED_PRICE_PER_UNIT}
+                  step="0.01"
+                  value={agreedPrice}
+                  onChange={(e) => setAgreedPrice(e.target.value)}
+                  disabled={isSubmitting}
+                />
+                <p className={agreedPriceInvalid ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+                  {agreedPriceInvalid
+                    ? t("platformAdmin.residentials.agreedPrice.tooLow", { min: formatCurrency(MIN_NEGOTIATED_PRICE_PER_UNIT) })
+                    : t("platformAdmin.residentials.agreedPrice.hint", {
+                        listPrice: formatCurrency(LIST_PRICE_PER_UNIT),
+                        min: formatCurrency(MIN_NEGOTIATED_PRICE_PER_UNIT),
+                        monthlyMin: formatCurrency(MIN_MONTHLY_PRICE),
+                      })}
+                </p>
+              </div>
+              <div className="md:col-span-2">
+                <Input
+                  label={t("platformAdmin.residentials.agreedPrice.note")}
+                  value={priceNote}
+                  onChange={(e) => setPriceNote(e.target.value)}
+                  disabled={isSubmitting}
+                />
+                {noteError ? <p className="mt-1 text-xs text-destructive">{noteError}</p> : null}
+              </div>
+            </div>
+          </section>
+        </div>
+        <SheetFooter>
+          <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+            {t("common.cancel")}
+          </Button>
+          <Button onClick={submit} disabled={!canSubmit}>
+            {isSubmitting ? <Spinner size="sm" /> : isEdit ? t("common.save") : t("common.create")}
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}

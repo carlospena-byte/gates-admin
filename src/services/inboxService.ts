@@ -40,6 +40,9 @@ export interface AdminAlert {
     unit?: string | null;
     amenity?: string;
     booking_start?: string;
+    /** incident_cancelled: the incident's title and who it was assigned to. */
+    incident?: string;
+    assignee?: string | null;
     paid_total?: number;
     payments?: AdminAlertPayment[];
   };

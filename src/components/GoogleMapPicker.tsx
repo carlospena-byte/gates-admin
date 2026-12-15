@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Input } from "@/components/ui/input";
 import { useI18n } from "@/i18n/useI18n";
 
 type LatLng = { lat: number; lng: number };
@@ -16,8 +15,15 @@ type GoogleMarker = {
   setPosition(position: LatLng): void;
   addListener(eventName: "dragend", handler: (event: GoogleMapClickEvent) => void): void;
 };
-type PlaceResult = { formatted_address?: string; name?: string; geometry?: { location?: GoogleLatLng } };
-type GoogleAutocomplete = { addListener(eventName: "place_changed", handler: () => void): void; getPlace(): PlaceResult };
+// Places API (New): PlaceAutocompleteElement + Place.fetchFields (the legacy Autocomplete is no longer enabled).
+type NewPlace = {
+  fetchFields(options: { fields: string[] }): Promise<unknown>;
+  formattedAddress?: string | null;
+  displayName?: string | null;
+  location?: GoogleLatLng | null;
+};
+type PlaceSelectEvent = Event & { placePrediction: { toPlace(): NewPlace } };
+type PlaceAutocompleteElement = HTMLElement;
 type GoogleMaps = {
   maps: {
     Map: new (
@@ -25,9 +31,9 @@ type GoogleMaps = {
       options: { center: LatLng; zoom: number; disableDefaultUI: boolean; zoomControl: boolean },
     ) => GoogleMap;
     Marker: new (options: { map: GoogleMap; draggable: boolean }) => GoogleMarker;
-    places: {
-      Autocomplete: new (input: HTMLInputElement, options: { fields: string[] }) => GoogleAutocomplete;
-    };
+    importLibrary(name: "places"): Promise<{
+      PlaceAutocompleteElement: new (options?: Record<string, unknown>) => PlaceAutocompleteElement;
+    }>;
   };
 };
 
@@ -39,20 +45,20 @@ declare global {
 
 function loadGoogleMaps(apiKey: string) {
   if (typeof window === "undefined") return Promise.reject(new Error("No window."));
-  if (window.google?.maps?.places) return Promise.resolve(window.google);
+  if (window.google?.maps?.importLibrary) return Promise.resolve(window.google);
+
+  const fail = () => new Error("Failed to load Google Maps script.");
+  const check = (resolve: (g: GoogleMaps) => void, reject: (e: Error) => void) => {
+    const g = window.google;
+    if (g?.maps?.importLibrary) resolve(g);
+    else reject(fail());
+  };
 
   const existing = document.querySelector<HTMLScriptElement>('script[data-google-maps="1"]');
   if (existing) {
     return new Promise<GoogleMaps>((resolve, reject) => {
-      existing.addEventListener("load", () => {
-        const g = window.google;
-        if (!g?.maps) {
-          reject(new Error("Failed to load Google Maps script."));
-          return;
-        }
-        resolve(g);
-      });
-      existing.addEventListener("error", () => reject(new Error("Failed to load Google Maps script.")));
+      existing.addEventListener("load", () => check(resolve, reject));
+      existing.addEventListener("error", () => reject(fail()));
     });
   }
 
@@ -60,17 +66,9 @@ function loadGoogleMaps(apiKey: string) {
     const script = document.createElement("script");
     script.dataset.googleMaps = "1";
     script.async = true;
-    script.defer = true;
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places`;
-    script.onload = () => {
-      const g = window.google;
-      if (!g?.maps) {
-        reject(new Error("Failed to load Google Maps script."));
-        return;
-      }
-      resolve(g);
-    };
-    script.onerror = () => reject(new Error("Failed to load Google Maps script."));
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&loading=async&v=weekly`;
+    script.onload = () => check(resolve, reject);
+    script.onerror = () => reject(fail());
     document.head.appendChild(script);
   });
 }
@@ -94,7 +92,7 @@ export function GoogleMapPicker({
 }) {
   const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const searchRef = useRef<HTMLInputElement | null>(null);
+  const searchRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<GoogleMap | null>(null);
   const markerRef = useRef<GoogleMarker | null>(null);
   const [error, setError] = useState<string>("");
@@ -135,19 +133,26 @@ export function GoogleMapPicker({
           if (e.latLng) onChangeRef.current({ lat: e.latLng.lat(), lng: e.latLng.lng() });
         });
 
-        if (searchRef.current) {
-          const autocomplete = new g.maps.places.Autocomplete(searchRef.current, {
-            fields: ["formatted_address", "name", "geometry"],
+        g.maps
+          .importLibrary("places")
+          .then(({ PlaceAutocompleteElement }) => {
+            if (!isMounted || !searchRef.current || searchRef.current.childElementCount) return;
+            const el = new PlaceAutocompleteElement();
+            el.style.width = "100%";
+            searchRef.current.appendChild(el);
+            el.addEventListener("gmp-select", async (ev) => {
+              const place = (ev as PlaceSelectEvent).placePrediction.toPlace();
+              await place.fetchFields({ fields: ["formattedAddress", "displayName", "location"] });
+              const loc = place.location;
+              if (!loc) return;
+              onChangeRef.current({ lat: loc.lat(), lng: loc.lng() });
+              const address = place.formattedAddress ?? place.displayName;
+              if (address) onAddressRef.current?.(address);
+            });
+          })
+          .catch(() => {
+            if (isMounted) setError(t("map.failedLoad"));
           });
-          autocomplete.addListener("place_changed", () => {
-            const place = autocomplete.getPlace();
-            const loc = place.geometry?.location;
-            if (!loc) return;
-            onChangeRef.current({ lat: loc.lat(), lng: loc.lng() });
-            const address = place.formatted_address ?? place.name;
-            if (address) onAddressRef.current?.(address);
-          });
-        }
       })
       .catch((e) => {
         if (!isMounted) return;
@@ -180,12 +185,10 @@ export function GoogleMapPicker({
 
   return (
     <div className="space-y-2">
-      <Input
-        ref={searchRef}
-        label={t("map.search")}
-        placeholder={t("map.searchPlaceholder")}
-        autoComplete="off"
-      />
+      <div className="space-y-1">
+        <div className="text-sm font-medium">{t("map.search")}</div>
+        <div ref={searchRef} />
+      </div>
       <div ref={containerRef} className="h-[300px] w-full overflow-hidden rounded-md border" />
       {error ? <div className="text-xs text-destructive">{error}</div> : null}
     </div>

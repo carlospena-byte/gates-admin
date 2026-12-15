@@ -16,7 +16,12 @@ export function effectivePricePerUnit(pricePerUnitOverride?: number | null): num
   return pricePerUnitOverride ?? LIST_PRICE_PER_UNIT;
 }
 
-/** monthly total = max(pricePerUnit * unitCount, MIN_MONTHLY_PRICE) */
+/**
+ * monthly total = max(pricePerUnit * unitCount, MIN_MONTHLY_PRICE) at the list price.
+ * A negotiated price (override) replaces the monthly minimum: total = override * unitCount.
+ * Keep in sync with _generate_residential_invoices (supabase migration 20261215000200).
+ */
 export function computeMonthlyPrice(unitCount: number, pricePerUnitOverride?: number | null): number {
-  return Math.max(effectivePricePerUnit(pricePerUnitOverride) * unitCount, MIN_MONTHLY_PRICE);
+  const total = effectivePricePerUnit(pricePerUnitOverride) * unitCount;
+  return pricePerUnitOverride == null ? Math.max(total, MIN_MONTHLY_PRICE) : total;
 }

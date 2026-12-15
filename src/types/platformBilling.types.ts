@@ -43,4 +43,6 @@ export interface UpcomingCharge {
   units: number;
   price_per_unit: number;
   amount: number;
+  /** False when an open invoice already covers an upcoming date: the nightly job issues the next one. */
+  can_issue_now: boolean;
 }

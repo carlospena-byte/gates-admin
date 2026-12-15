@@ -251,16 +251,18 @@ export function PlatformBillingPage() {
                             </TableCell>
                             <TableCell className="text-right">
                               <div className="flex flex-wrap justify-end gap-2">
-                                <Button
-                                  size="sm"
-                                  disabled={isSubmitting}
-                                  onClick={async () => {
-                                    const id = await generateInvoice(r.residential_id);
-                                    if (id) setPayingId(id);
-                                  }}
-                                >
-                                  {t("platformBilling.action.issueNow")}
-                                </Button>
+                                {r.can_issue_now ? (
+                                  <Button
+                                    size="sm"
+                                    disabled={isSubmitting}
+                                    onClick={async () => {
+                                      const id = await generateInvoice(r.residential_id);
+                                      if (id) setPayingId(id);
+                                    }}
+                                  >
+                                    {t("platformBilling.action.issueNow")}
+                                  </Button>
+                                ) : null}
                                 <Button size="sm" variant="secondary" onClick={() => navigateToPlatformResidentialDetail(r.residential_id)}>
                                   {t("dashboard.platform.open")}
                                 </Button>

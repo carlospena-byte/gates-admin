@@ -16,6 +16,7 @@ export type RouteType =
   | "platformResidentials"
   | "platformResidentialDetail"
   | "platformBilling"
+  | "platformPaymentInfo"
   | "platformProviders"
   | "platformAmenitiesCatalog"
   | "platformAdmins"
@@ -62,6 +63,7 @@ export const PLATFORM_ROUTES: RouteType[] = [
   "platform",
   "platformResidentials",
   "platformBilling",
+  "platformPaymentInfo",
   "platformProviders",
   "platformAmenitiesCatalog",
   "platformAdmins",
@@ -115,6 +117,12 @@ export const ROUTES: Record<RouteType, RouteConfig> = {
   platformBilling: {
     id: "platformBilling",
     hash: "#platform/billing",
+    requiresAuth: true,
+    requiresPlatformAdmin: true,
+  },
+  platformPaymentInfo: {
+    id: "platformPaymentInfo",
+    hash: "#platform/payment-info",
     requiresAuth: true,
     requiresPlatformAdmin: true,
   },

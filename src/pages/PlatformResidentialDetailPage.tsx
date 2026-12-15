@@ -121,7 +121,15 @@ export function PlatformResidentialDetailPage({ residentialId }: { residentialId
               />
 
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <SummaryStat title={t("platformAdmin.metrics.units.title")} value={String(metrics?.activeProperties ?? "—")} />
+                <SummaryStat title={t("platformAdmin.metrics.units.title")} value={
+                    residential.unit_limit != null
+                      ? t("platformAdmin.residentials.unitLimit.usage", {
+                          count: metrics?.activeProperties ?? 0,
+                          limit: residential.unit_limit,
+                        })
+                      : String(metrics?.activeProperties ?? "—")
+                  }
+                />
                 <SummaryStat title={t("platformAdmin.metrics.residents.title")} value={String(metrics?.activeResidents ?? "—")} />
                 <SummaryStat title={t("platformAdmin.metrics.incidents.title")} value={String(metrics?.openIncidents ?? "—")} />
                 <SummaryStat title={t("platformAdmin.metrics.payments.title")} value={String(metrics?.paymentsPendingValidation ?? "—")} />

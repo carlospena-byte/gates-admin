@@ -433,6 +433,18 @@ export const unitService = {
     });
   },
 
+  /** Units that count against the residential's contracted limit (active and inactive). */
+  countByResidential(residentialId: string): Promise<ApiResult<number>> {
+    return wrapResult("Failed to count units", async () => {
+      const { count, error } = await requireSupabase()
+        .from("units")
+        .select("id", { count: "exact", head: true })
+        .eq("residential_id", residentialId);
+      if (error) throw error;
+      return count ?? 0;
+    });
+  },
+
   create(unit: InsertUnit): Promise<ApiResult<Unit>> {
     return wrapResult("Failed to create unit", () =>
       unwrap<Unit>(requireSupabase().from("units").insert(unit).select().single()),

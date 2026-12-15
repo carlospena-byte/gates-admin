@@ -16,7 +16,11 @@ import {
 } from "@/components/ui/sheet";
 import { UnitCreateForm } from "@/components/units/UnitCreateForm";
 import { UnitTable } from "@/components/units/UnitTable";
-import { useUnitManagerData, type UnitFormPayload } from "@/hooks/useUnitManagerData";
+import {
+  useUnitManagerData,
+  type UnitFormPayload,
+} from "@/hooks/useUnitManagerData";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useI18n } from "@/i18n/useI18n";
 
 interface UnitManagerProps {
@@ -45,6 +49,9 @@ export function UnitManager({
     addonTypes,
     isLoading,
     isSubmitting,
+    unitLimit,
+    unitCount,
+    limitReached,
     createUnit,
     deleteUnit,
     toggleActive,
@@ -69,15 +76,31 @@ export function UnitManager({
         </SheetHeader>
 
         <div className="space-y-4 py-6">
-          <UnitCreateForm
-            unitTypes={unitTypes}
-            locations={locations}
-            locationTypes={locationTypes}
-            addonItems={addonItems}
-            addonTypes={addonTypes}
-            isSubmitting={isSubmitting}
-            onCreate={handleCreate}
-          />
+          {unitLimit !== null ? (
+            <p className="text-sm text-muted-foreground">
+              {t("platformAdmin.residentials.unitLimit.usage", {
+                count: unitCount,
+                limit: unitLimit,
+              })}
+            </p>
+          ) : null}
+          {limitReached ? (
+            <Alert variant="destructive">
+              <AlertDescription>
+                {t("units.limit.reached", { limit: unitLimit ?? "" })}
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <UnitCreateForm
+              unitTypes={unitTypes}
+              locations={locations}
+              locationTypes={locationTypes}
+              addonItems={addonItems}
+              addonTypes={addonTypes}
+              isSubmitting={isSubmitting}
+              onCreate={handleCreate}
+            />
+          )}
 
           {showList ? (
             <UnitTable

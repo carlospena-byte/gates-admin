@@ -1784,6 +1784,7 @@ export type Database = {
           plan_type: string | null
           price_note: string | null
           price_per_unit_override: number | null
+          unit_limit: number | null
         }
         Insert: {
           address?: string | null
@@ -1799,6 +1800,7 @@ export type Database = {
           plan_type?: string | null
           price_note?: string | null
           price_per_unit_override?: number | null
+          unit_limit?: number | null
         }
         Update: {
           address?: string | null
@@ -1813,6 +1815,7 @@ export type Database = {
           plan_type?: string | null
           price_note?: string | null
           price_per_unit_override?: number | null
+          unit_limit?: number | null
           code?: string
         }
         Relationships: [

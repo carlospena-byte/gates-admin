@@ -43,6 +43,7 @@ export function ResidentialFormSheet({
   const [code, setCode] = useState("");
   const [agreedPrice, setAgreedPrice] = useState(String(LIST_PRICE_PER_UNIT));
   const [priceNote, setPriceNote] = useState("");
+  const [unitLimit, setUnitLimit] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [ownerFirstName, setOwnerFirstName] = useState("");
   const [ownerLastName, setOwnerLastName] = useState("");
@@ -61,6 +62,7 @@ export function ResidentialFormSheet({
     setCode(residential.code);
     setAgreedPrice(String(residential.price_per_unit_override ?? LIST_PRICE_PER_UNIT));
     setPriceNote(residential.price_note ?? "");
+    setUnitLimit(residential.unit_limit != null ? String(residential.unit_limit) : "");
     setOwnerEmail(residential.profiles?.email ?? "");
     setOwnerFirstName(residential.profiles?.first_name ?? "");
     setOwnerLastName(residential.profiles?.last_name ?? "");
@@ -83,9 +85,19 @@ export function ResidentialFormSheet({
     : noteStale
       ? t("platformAdmin.residentials.agreedPrice.noteChanged")
       : null;
+  const unitLimitNumber = Number(unitLimit);
+  // Existing residentials created before the limit existed may keep it empty (no limit) while editing.
+  const unitLimitInvalid = unitLimit.trim()
+    ? !Number.isInteger(unitLimitNumber) || unitLimitNumber < 1
+    : !isEdit;
+  // Monthly total preview: max(price * units, monthly minimum). "Old" = saved price (edit) or list price (create).
+  const monthlyFor = (price: number) => Math.max(price * unitLimitNumber, MIN_MONTHLY_PRICE);
+  const showTotals = !unitLimitInvalid && unitLimit.trim() !== "" && !agreedPriceInvalid;
+  const priceDiffers = agreedPriceNumber !== originalPrice;
   const emailChanged = isEdit && ownerEmail.trim().toLowerCase() !== (residential?.profiles?.email ?? "").toLowerCase();
   const canSubmit =
     !agreedPriceInvalid &&
+    !unitLimitInvalid &&
     !noteError &&
     name.trim() && address.trim() && location && codeValid && /\S+@\S+\.\S+/.test(ownerEmail) && !isSubmitting;
   const ownerEmailHint = isEdit && emailChanged ? t("platformAdmin.residentials.edit.ownerEmailHint") : null;
@@ -114,13 +126,16 @@ export function ResidentialFormSheet({
       code,
       price_per_unit_override: agreedPriceNumber === LIST_PRICE_PER_UNIT ? null : agreedPriceNumber,
       price_note: adjusted ? priceNote.trim() : null,
+      unit_limit: unitLimit.trim() ? unitLimitNumber : null,
     });
     if (!result.success) {
       setIsSubmitting(false);
       setError(
         /residentials_code_unique|duplicate key/i.test(result.error.message)
           ? t("platformAdmin.residentials.new.codeTaken")
-          : result.error.message,
+          : /unit_limit_below_count/i.test(result.error.message)
+            ? t("platformAdmin.residentials.unitLimit.belowCount")
+            : result.error.message,
       );
       return;
     }
@@ -152,6 +167,7 @@ export function ResidentialFormSheet({
       lat: location.lat,
       lng: location.lng,
       code,
+      unitLimit: unitLimitNumber,
       // Only store an override when it differs from the list price.
       pricePerUnitOverride: agreedPriceNumber === LIST_PRICE_PER_UNIT ? undefined : agreedPriceNumber,
       priceNote: adjusted ? priceNote.trim() : undefined,
@@ -171,6 +187,7 @@ export function ResidentialFormSheet({
     setCode("");
     setAgreedPrice(String(LIST_PRICE_PER_UNIT));
     setPriceNote("");
+    setUnitLimit("");
     setOwnerEmail("");
     setOwnerFirstName("");
     setOwnerLastName("");
@@ -261,6 +278,20 @@ export function ResidentialFormSheet({
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-1">
                 <Input
+                  label={t("platformAdmin.residentials.unitLimit.label")}
+                  type="number"
+                  min={1}
+                  step="1"
+                  value={unitLimit}
+                  onChange={(e) => setUnitLimit(e.target.value)}
+                  disabled={isSubmitting}
+                />
+                <p className={unitLimitInvalid && unitLimit.trim() ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+                  {t("platformAdmin.residentials.unitLimit.hint")}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <Input
                   label={t("platformAdmin.residentials.agreedPrice.label")}
                   type="number"
                   min={MIN_NEGOTIATED_PRICE_PER_UNIT}
@@ -279,7 +310,43 @@ export function ResidentialFormSheet({
                       })}
                 </p>
               </div>
-              <div className="md:col-span-2">
+              {showTotals ? (
+                <div className="space-y-2 rounded-lg border bg-muted/40 p-4 md:col-span-3">
+                  <h4 className="text-xs font-semibold uppercase text-muted-foreground">
+                    {t("platformAdmin.residentials.totals.title")}
+                  </h4>
+                  {priceDiffers ? (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <p className="text-xs text-muted-foreground">
+                          {isEdit
+                            ? t("platformAdmin.residentials.totals.old")
+                            : t("platformAdmin.residentials.totals.list")}
+                        </p>
+                        <p className="text-sm text-muted-foreground line-through">
+                          {formatCurrency(originalPrice)} × {unitLimitNumber} = {formatCurrency(monthlyFor(originalPrice))}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">{t("platformAdmin.residentials.totals.new")}</p>
+                        <p className="text-sm font-semibold">
+                          {formatCurrency(agreedPriceNumber)} × {unitLimitNumber} = {formatCurrency(monthlyFor(agreedPriceNumber))}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm font-semibold">
+                      {formatCurrency(agreedPriceNumber)} × {unitLimitNumber} = {formatCurrency(monthlyFor(agreedPriceNumber))}
+                    </p>
+                  )}
+                  {agreedPriceNumber * unitLimitNumber < MIN_MONTHLY_PRICE ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t("platformAdmin.residentials.totals.minApplied", { min: formatCurrency(MIN_MONTHLY_PRICE) })}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="md:col-span-3">
                 <Input
                   label={t("platformAdmin.residentials.agreedPrice.note")}
                   value={priceNote}

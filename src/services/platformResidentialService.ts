@@ -15,6 +15,8 @@ export interface CreateResidentialParams {
   lat: number;
   lng: number;
   code: string;
+  /** Contracted number of units (e.g. 100, 200, 300); creating more is blocked. */
+  unitLimit: number;
   /** Agreed price per unit/mo; omit to use the list price. */
   pricePerUnitOverride?: number;
   priceNote?: string;

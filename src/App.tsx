@@ -14,6 +14,7 @@ import { PlatformProvidersPage } from "@/pages/PlatformProvidersPage";
 import { PlatformAmenitiesCatalogPage } from "@/pages/PlatformAmenitiesCatalogPage";
 import { PlatformAdminsPage } from "@/pages/PlatformAdminsPage";
 import { PlatformBillingPage } from "@/pages/PlatformBillingPage";
+import { PlatformPaymentInfoPage } from "@/pages/PlatformPaymentInfoPage";
 import { PlatformAuditLogPage } from "@/pages/PlatformAuditLogPage";
 import { PlatformAppSettingsPage } from "@/pages/PlatformAppSettingsPage";
 import { ResidentialDashboardPage } from "@/pages/ResidentialDashboardPage";
@@ -252,6 +253,14 @@ export default function App() {
       return (
         <AppFrame>
           <PlatformBillingPage />
+        </AppFrame>
+      );
+    }
+
+    if (currentRoute === "platformPaymentInfo") {
+      return (
+        <AppFrame>
+          <PlatformPaymentInfoPage />
         </AppFrame>
       );
     }

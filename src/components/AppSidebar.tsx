@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore, type ComponentType } from "react";
 import {
   IconBuildings,
+  IconBuildingBank,
   IconCash,
   IconCategory,
   IconHistory,
@@ -649,6 +650,7 @@ export function AppSidebar({
       items: [
         { label: t("appSidebar.nav.platformResidentials"), href: "#platform/residentials", route: "platformResidentials", icon: IconBuildings, active: isPlatformRoute(currentRoute) && (currentRoute === "platformResidentials" || currentRoute === "platformResidentialDetail") },
         { label: t("appSidebar.nav.platformBilling"), href: "#platform/billing", route: "platformBilling", icon: IconCash, active: currentRoute === "platformBilling" },
+        { label: t("appSidebar.nav.platformPaymentInfo"), href: "#platform/payment-info", route: "platformPaymentInfo", icon: IconBuildingBank, active: currentRoute === "platformPaymentInfo" },
         { label: t("appSidebar.nav.platformProviders"), href: "#platform/providers", route: "platformProviders", icon: IconTruckDelivery, active: currentRoute === "platformProviders" },
         { label: t("appSidebar.nav.platformAmenitiesCatalog"), href: "#platform/amenities-catalog", route: "platformAmenitiesCatalog", icon: IconCategory, active: currentRoute === "platformAmenitiesCatalog" },
         { label: t("appSidebar.nav.platformAdmins"), href: "#platform/admins", route: "platformAdmins", icon: IconShieldLock, active: currentRoute === "platformAdmins" },

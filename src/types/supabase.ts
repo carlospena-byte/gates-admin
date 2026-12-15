@@ -1784,6 +1784,7 @@ export type Database = {
           plan_type: string | null
           price_note: string | null
           price_per_unit_override: number | null
+          country_code: string
           trial_ends_at: string
           unit_limit: number | null
         }
@@ -1801,6 +1802,7 @@ export type Database = {
           plan_type?: string | null
           price_note?: string | null
           price_per_unit_override?: number | null
+          country_code?: string
           trial_ends_at?: string
           unit_limit?: number | null
         }
@@ -1817,6 +1819,7 @@ export type Database = {
           plan_type?: string | null
           price_note?: string | null
           price_per_unit_override?: number | null
+          country_code?: string
           trial_ends_at?: string
           unit_limit?: number | null
           code?: string

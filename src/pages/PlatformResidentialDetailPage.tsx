@@ -21,6 +21,7 @@ import {
   type ResidentialWithOwner,
 } from "@/services";
 import { computeMonthlyPrice, effectivePricePerUnit } from "@/lib/planPricing";
+import { countryName } from "@/lib/countries";
 import { toIso } from "@/lib/date-iso";
 import { formatCurrency } from "@/lib/utils";
 import { useSession } from "@/state/useSession";
@@ -181,6 +182,10 @@ export function PlatformResidentialDetailPage({ residentialId }: { residentialId
                         </dd>
                       </div>
                     ) : null}
+                    <div>
+                      <dt className="text-muted-foreground">{t("platformAdmin.residentials.country.label")}</dt>
+                      <dd className="text-foreground">{countryName(residential.country_code, locale)}</dd>
+                    </div>
                     <div>
                       <dt className="text-muted-foreground">{t("platformAdmin.residentials.trial.detailLabel")}</dt>
                       <dd className="text-foreground">

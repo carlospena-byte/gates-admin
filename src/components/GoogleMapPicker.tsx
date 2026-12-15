@@ -91,12 +91,15 @@ export function GoogleMapPicker({
   onChange,
   onAddressSelect,
   defaultCenter,
+  regionCode,
 }: {
   apiKey?: string;
   value: LatLng | null;
   onChange: (value: LatLng) => void;
   onAddressSelect?: (address: string) => void;
   defaultCenter: LatLng;
+  /** ISO country code to bias search results to (e.g. "SV"). */
+  regionCode?: string;
 }) {
   const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -138,6 +141,11 @@ export function GoogleMapPicker({
         const marker = new g.maps.Marker({ map, draggable: true });
         mapRef.current = map;
         markerRef.current = marker;
+        if (valueRef.current) {
+          marker.setPosition(valueRef.current);
+          map.setCenter(valueRef.current);
+          map.setZoom(17);
+        }
 
         map.addListener("click", (e) => {
           if (e.latLng) onChangeRef.current({ lat: e.latLng.lat(), lng: e.latLng.lng() });
@@ -188,7 +196,7 @@ export function GoogleMapPicker({
           input: text,
           sessionToken: tokenRef.current,
           locationBias: { center: defaultCenter, radius: 50000 },
-          region: "sv",
+          ...(regionCode ? { region: regionCode.toLowerCase() } : {}),
         });
         if (cancelled) return;
         setSuggestions(found.flatMap((x) => (x.placePrediction ? [x.placePrediction] : [])));
@@ -237,6 +245,20 @@ export function GoogleMapPicker({
       setOpen(false);
     }
   };
+
+  // Keep the latest value/center in refs so the map (built asynchronously) can pick them up.
+  const valueRef = useRef(value);
+  const centerRef = useRef(defaultCenter);
+  useEffect(() => {
+    valueRef.current = value;
+    centerRef.current = defaultCenter;
+  });
+
+  // Changing the country recentres the map, unless a point is already chosen.
+  useEffect(() => {
+    if (!mapRef.current || valueRef.current) return;
+    mapRef.current.setCenter(defaultCenter);
+  }, [defaultCenter.lat, defaultCenter.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the pin and view in sync with the value.
   useEffect(() => {

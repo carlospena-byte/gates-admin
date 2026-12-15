@@ -6,6 +6,8 @@ import { GoogleMapPicker } from "@/components/GoogleMapPicker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { COUNTRIES, DEFAULT_COUNTRY_CODE, countryCenter, countryName } from "@/lib/countries";
 import { toIso } from "@/lib/date-iso";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -27,8 +29,6 @@ function defaultTrialEnd() {
   return toIso(d);
 }
 
-const DEFAULT_CENTER = { lat: 13.6929, lng: -89.2182 }; // San Salvador, El Salvador
-
 /**
  * Create (no `residential`) or edit (`residential` given) form. Same fields in both modes;
  * in edit mode the owner's email is read-only because it is their sign-in identity.
@@ -44,7 +44,7 @@ export function ResidentialFormSheet({
   onSaved: () => void;
   residential?: ResidentialWithOwner | null;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const isEdit = !!residential;
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
@@ -54,6 +54,7 @@ export function ResidentialFormSheet({
   const [priceNote, setPriceNote] = useState("");
   const [unitLimit, setUnitLimit] = useState("");
   const [trialEndsAt, setTrialEndsAt] = useState(defaultTrialEnd);
+  const [countryCode, setCountryCode] = useState(DEFAULT_COUNTRY_CODE);
   const [ownerEmail, setOwnerEmail] = useState("");
   const [ownerFirstName, setOwnerFirstName] = useState("");
   const [ownerLastName, setOwnerLastName] = useState("");
@@ -74,6 +75,7 @@ export function ResidentialFormSheet({
     setPriceNote(residential.price_note ?? "");
     setUnitLimit(residential.unit_limit != null ? String(residential.unit_limit) : "");
     setTrialEndsAt(residential.trial_ends_at ?? defaultTrialEnd());
+    setCountryCode(residential.country_code ?? DEFAULT_COUNTRY_CODE);
     setOwnerEmail(residential.profiles?.email ?? "");
     setOwnerFirstName(residential.profiles?.first_name ?? "");
     setOwnerLastName(residential.profiles?.last_name ?? "");
@@ -144,6 +146,7 @@ export function ResidentialFormSheet({
       price_per_unit_override: agreedPriceNumber === LIST_PRICE_PER_UNIT ? null : agreedPriceNumber,
       price_note: adjusted ? priceNote.trim() : null,
       unit_limit: unitLimit.trim() ? unitLimitNumber : null,
+      country_code: countryCode,
       ...(trialLocked ? {} : { trial_ends_at: trialEndsAt }),
     });
     if (!result.success) {
@@ -190,6 +193,7 @@ export function ResidentialFormSheet({
       pricePerUnitOverride: agreedPriceNumber === LIST_PRICE_PER_UNIT ? undefined : agreedPriceNumber,
       priceNote: adjusted ? priceNote.trim() : undefined,
       trialEndsAt,
+      countryCode,
       ownerEmail: ownerEmail.trim(),
       ownerFirstName: ownerFirstName.trim() || undefined,
       ownerLastName: ownerLastName.trim() || undefined,
@@ -208,6 +212,7 @@ export function ResidentialFormSheet({
     setPriceNote("");
     setUnitLimit("");
     setTrialEndsAt(defaultTrialEnd());
+    setCountryCode(DEFAULT_COUNTRY_CODE);
     setOwnerEmail("");
     setOwnerFirstName("");
     setOwnerLastName("");
@@ -275,6 +280,18 @@ export function ResidentialFormSheet({
                     {isEdit ? ` ${t("platformAdmin.residentials.edit.codeChangeHint")}` : ""}
                   </p>
                 </div>
+                <Select value={countryCode} onValueChange={setCountryCode} disabled={isSubmitting}>
+                  <SelectTrigger label={t("platformAdmin.residentials.country.label")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COUNTRIES.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {countryName(c.code, locale)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <Input
                   label={t("platformAdmin.residentials.new.fullAddress")}
                   value={address}
@@ -288,7 +305,8 @@ export function ResidentialFormSheet({
                 value={location}
                 onChange={handleLocation}
                 onAddressSelect={setAddress}
-                defaultCenter={DEFAULT_CENTER}
+                defaultCenter={countryCenter(countryCode)}
+                regionCode={countryCode}
               />
             </div>
           </section>

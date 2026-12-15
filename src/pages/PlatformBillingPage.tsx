@@ -1,6 +1,6 @@
 /**
  * Platform billing — what each residential pays Vecinoo. Invoices are issued
- * monthly on the residential's billing day (after a 30-day trial); payments are
+ * monthly on the residential's billing day (after its free trial); payments are
  * recorded by hand. Tabs: received, pending, overdue (10 days overdue ->
  * the residential is deactivated, and can be reactivated by hand until its
  * next billing cycle) and residentials still in trial.
@@ -37,7 +37,7 @@ const sum = (rows: ResidentialInvoice[]) => rows.reduce((total, row) => total + 
 export function PlatformBillingPage() {
   const { t, locale } = useI18n();
   const { session } = useSession();
-  const { invoices, trials, isLoading, isSubmitting, reload, markPaid, reopen, reactivate } = usePlatformBillingData();
+  const { invoices, upcoming, generateInvoice, isLoading, isSubmitting, reload, markPaid, reopen, reactivate } = usePlatformBillingData();
   const [tab, setTab] = useState<Tab>("overdue");
   const [search, setSearch] = useState("");
   const [payingId, setPayingId] = useState<string | null>(null);
@@ -53,9 +53,10 @@ export function PlatformBillingPage() {
     const base = tab === "received" ? received : tab === "pending" ? pending : tab === "overdue" ? overdue : [];
     return query ? base.filter((i) => i.residential_name.toLowerCase().includes(query)) : base;
   }, [tab, received, pending, overdue, query]);
-  const trialRows = useMemo(
-    () => (query ? trials.filter((r) => r.name.toLowerCase().includes(query)) : trials),
-    [trials, query],
+  const inTrialCount = useMemo(() => upcoming.filter((r) => r.in_trial).length, [upcoming]);
+  const upcomingRows = useMemo(
+    () => (query ? upcoming.filter((r) => r.residential_name.toLowerCase().includes(query)) : upcoming),
+    [upcoming, query],
   );
 
   const { paginatedData, totalItems, totalPages, startIndex, endIndex, currentPage, setCurrentPage } =
@@ -175,7 +176,7 @@ export function PlatformBillingPage() {
                 />
                 <SummaryStat
                   title={t("platformBilling.kpi.trial")}
-                  value={String(trials.length)}
+                  value={String(inTrialCount)}
                   detail={t("platformBilling.kpi.trialDetail")}
                 />
               </div>
@@ -197,7 +198,7 @@ export function PlatformBillingPage() {
                       {t("platformBilling.tab.received")} ({received.length})
                     </TabsTrigger>
                     <TabsTrigger value="trial">
-                      {t("platformBilling.tab.trial")} ({trials.length})
+                      {t("platformBilling.tab.trial")} ({upcoming.length})
                     </TabsTrigger>
                   </TabsList>
                 </Tabs>
@@ -217,7 +218,7 @@ export function PlatformBillingPage() {
                   <Spinner />
                 </div>
               ) : tab === "trial" ? (
-                trialRows.length === 0 ? (
+                upcomingRows.length === 0 ? (
                   <div className="py-8 text-center text-sm text-muted-foreground">{t("platformBilling.empty.trial")}</div>
                 ) : (
                   <div className="rounded-lg border bg-card">
@@ -225,19 +226,45 @@ export function PlatformBillingPage() {
                       <TableHeader>
                         <TableRow>
                           <TableHead>{t("platformBilling.col.residential")}</TableHead>
-                          <TableHead>{t("platformBilling.col.firstCharge")}</TableHead>
-                          <TableHead className="w-[120px] text-right" />
+                          <TableHead>{t("platformBilling.col.trialUntil")}</TableHead>
+                          <TableHead>{t("platformBilling.col.nextCharge")}</TableHead>
+                          <TableHead>{t("platformBilling.col.units")}</TableHead>
+                          <TableHead>{t("platformBilling.col.amount")}</TableHead>
+                          <TableHead>{t("platformBilling.col.status")}</TableHead>
+                          <TableHead className="text-right" />
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {trialRows.map((r) => (
-                          <TableRow key={r.id}>
-                            <TableCell className="font-medium">{r.name}</TableCell>
+                        {upcomingRows.map((r) => (
+                          <TableRow key={r.residential_id}>
+                            <TableCell className="font-medium">{r.residential_name}</TableCell>
                             <TableCell>{fmtDate(r.trial_ends_at)}</TableCell>
+                            <TableCell>{fmtDate(r.next_due_date)}</TableCell>
+                            <TableCell>{r.units}</TableCell>
+                            <TableCell>{formatCurrency(r.amount)}</TableCell>
+                            <TableCell>
+                              {r.in_trial ? (
+                                <StatusBadge tone="info">{t("platformBilling.upcoming.inTrial")}</StatusBadge>
+                              ) : (
+                                <StatusBadge tone="warning">{t("platformBilling.upcoming.active")}</StatusBadge>
+                              )}
+                            </TableCell>
                             <TableCell className="text-right">
-                              <Button size="sm" variant="secondary" onClick={() => navigateToPlatformResidentialDetail(r.id)}>
-                                {t("dashboard.platform.open")}
-                              </Button>
+                              <div className="flex flex-wrap justify-end gap-2">
+                                <Button
+                                  size="sm"
+                                  disabled={isSubmitting}
+                                  onClick={async () => {
+                                    const id = await generateInvoice(r.residential_id);
+                                    if (id) setPayingId(id);
+                                  }}
+                                >
+                                  {t("platformBilling.action.issueNow")}
+                                </Button>
+                                <Button size="sm" variant="secondary" onClick={() => navigateToPlatformResidentialDetail(r.residential_id)}>
+                                  {t("dashboard.platform.open")}
+                                </Button>
+                              </div>
                             </TableCell>
                           </TableRow>
                         ))}

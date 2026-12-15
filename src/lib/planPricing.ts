@@ -9,7 +9,7 @@ export const MIN_MONTHLY_PRICE = 140;
  * Lowest per-unit price an admin may agree with a residential. Keep in sync
  * with MIN_PRICE_PER_UNIT in supabase/functions/create-residential/index.ts.
  */
-export const MIN_NEGOTIATED_PRICE_PER_UNIT = 1;
+export const MIN_NEGOTIATED_PRICE_PER_UNIT = 0.01;
 
 /** Agreed price per unit for a residential: its negotiated price, else the list price. */
 export function effectivePricePerUnit(pricePerUnitOverride?: number | null): number {

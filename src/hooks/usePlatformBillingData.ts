@@ -1,6 +1,6 @@
 /**
  * Data for the platform billing page: every invoice residentials owe the
- * platform, residentials still in their free trial, and the manual actions a
+ * platform, each residential's next charge (free trial or waiting for its next invoice), and the manual actions a
  * platform admin performs (record / undo a payment, reactivate a suspended residential).
  */
 
@@ -9,12 +9,12 @@ import { toast } from "sonner";
 import { platformBillingService } from "@/services";
 import { useI18n } from "@/i18n/useI18n";
 import type { PaymentMethod } from "@/types/billing.types";
-import type { ResidentialInvoice, TrialResidential } from "@/types/platformBilling.types";
+import type { ResidentialInvoice, UpcomingCharge } from "@/types/platformBilling.types";
 
 export function usePlatformBillingData() {
   const { t, locale } = useI18n();
   const [invoices, setInvoices] = useState<ResidentialInvoice[]>([]);
-  const [trials, setTrials] = useState<TrialResidential[]>([]);
+  const [upcoming, setUpcoming] = useState<UpcomingCharge[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -22,15 +22,15 @@ export function usePlatformBillingData() {
     setIsLoading(true);
     // Issue due invoices / apply suspensions first, so the lists are current even if the nightly job is late.
     await platformBillingService.refresh();
-    const [invoicesResult, trialsResult] = await Promise.all([
+    const [invoicesResult, upcomingResult] = await Promise.all([
       platformBillingService.listInvoices(),
-      platformBillingService.listTrials(),
+      platformBillingService.listUpcoming(),
     ]);
     setIsLoading(false);
     if (invoicesResult.success) setInvoices(invoicesResult.data);
     else toast.error(invoicesResult.error.message);
-    if (trialsResult.success) setTrials(trialsResult.data);
-    else toast.error(trialsResult.error.message);
+    if (upcomingResult.success) setUpcoming(upcomingResult.data);
+    else toast.error(upcomingResult.error.message);
   }, []);
 
   useEffect(() => {
@@ -89,5 +89,22 @@ export function usePlatformBillingData() {
     [load, locale, t],
   );
 
-  return { invoices, trials, isLoading, isSubmitting, reload: load, markPaid, reopen, reactivate };
+  /** Issues the next invoice early; returns its id so the caller can open the payment dialog. */
+  const generateInvoice = useCallback(
+    async (residentialId: string): Promise<string | null> => {
+      setIsSubmitting(true);
+      const result = await platformBillingService.generateInvoiceNow(residentialId);
+      setIsSubmitting(false);
+      if (!result.success) {
+        toast.error(result.error.message);
+        return null;
+      }
+      toast.success(t("platformBilling.toast.invoiceIssued"));
+      await load();
+      return result.data;
+    },
+    [load, t],
+  );
+
+  return { invoices, upcoming, generateInvoice, isLoading, isSubmitting, reload: load, markPaid, reopen, reactivate };
 }

@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/LoadingStates";
-import { getNotificationIdFromHash, navigateToNotification } from "@/config/routes";
+import { getNotificationIdFromHash, navigateTo, navigateToNotification } from "@/config/routes";
 import { useAdminAlerts } from "@/hooks/useAdminAlerts";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
@@ -208,12 +208,20 @@ function ReadingPane({
   const { t, locale } = useI18n();
   const { details } = alert;
   const nextSteps = alert.resolved_at ? null : alertNextSteps(t, alert);
-  const fields: [MessageKey, string | null | undefined][] = [
-    ["notifications.field.resident", details.resident],
-    ["notifications.field.unit", details.unit],
-    ["notifications.field.amenity", details.amenity],
-    ["notifications.field.booking", details.booking_start],
-  ];
+  const isIncident = alert.kind === "incident_cancelled";
+  const fields: [MessageKey, string | null | undefined][] = isIncident
+    ? [
+        ["notifications.field.resident", details.resident],
+        ["notifications.field.unit", details.unit],
+        ["notifications.field.incident", details.incident],
+        ["notifications.field.assignee", details.assignee],
+      ]
+    : [
+        ["notifications.field.resident", details.resident],
+        ["notifications.field.unit", details.unit],
+        ["notifications.field.amenity", details.amenity],
+        ["notifications.field.booking", details.booking_start],
+      ];
 
   return (
     <>
@@ -246,6 +254,24 @@ function ReadingPane({
           </p>
           <p className="pt-1 text-base text-gates-text-primary">{alertSummary(t, alert)}</p>
         </div>
+
+        {isIncident && (
+          <>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 rounded-xl border border-border p-4 text-sm">
+              {fields.map(([label, value]) => (
+                <div key={label} className="contents">
+                  <dt className="text-gates-text-secondary">{t(label)}</dt>
+                  <dd className="text-gates-text-primary">{value ?? "—"}</dd>
+                </div>
+              ))}
+            </dl>
+            <div>
+              <Button variant="outline" onClick={() => navigateTo("incidents")}>
+                {t("notifications.incident.view")}
+              </Button>
+            </div>
+          </>
+        )}
 
         {alert.kind === "booking_cancelled_paid" && (
           <>

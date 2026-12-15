@@ -634,7 +634,7 @@ export function UserRoleSettingsPanel({
             <TableHeader>
               <TableRow>
                 <TableHead>{t("common.name")}</TableHead>
-                <TableHead>{t("common.email")}</TableHead>
+                <TableHead>{t("settings.users.emailOrUsername")}</TableHead>
                 <TableHead>{t("common.role")}</TableHead>
                 <TableHead>{t("settings.users.active")}</TableHead>
                 <TableHead className="text-right">

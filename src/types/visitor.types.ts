@@ -6,6 +6,7 @@
 
 export type VisitorStatus =
   | "pending_registration"
+  | "awaiting_approval"
   | "scheduled"
   | "active"
   | "inside"
@@ -14,7 +15,7 @@ export type VisitorStatus =
   | "rejected"
   | "expired";
 
-export type VisitType = "frequent" | "delivery" | "fastlane";
+export type VisitType = "frequent" | "delivery" | "fastlane" | "gate";
 export type VisitorRole = "familiar" | "entrenador" | "empleado" | "proveedor" | "visitante" | "invitado";
 export type ProviderKind = "proveedor" | "delivery" | "paqueteria";
 export type Recurrence = "mon_fri" | "mon_sat" | "daily" | "custom";
@@ -74,6 +75,7 @@ export interface CreateVisitorDto {
   schedule_start?: string | null;
   schedule_end?: string | null;
   id_photo_path?: string | null;
+  notify_on_arrival?: boolean;
 }
 
 export interface UpdateVisitorDto {

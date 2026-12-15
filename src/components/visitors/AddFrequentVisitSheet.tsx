@@ -66,7 +66,7 @@ export function AddFrequentVisitSheet({ open, onOpenChange, units, locations = [
     onOpenChange(nextOpen);
   };
 
-  const isValid = fields.name.trim().length > 0;
+  const isValid = fields.name.trim().length > 0 && fields.unitId.length > 0;
 
   const handleAdd = async () => {
     if (!isValid) return;
@@ -81,8 +81,8 @@ export function AddFrequentVisitSheet({ open, onOpenChange, units, locations = [
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>{t("visitors.frequent.title")}</SheetTitle>
-          <SheetDescription>{t("visitors.frequent.description")}</SheetDescription>
+          <SheetTitle>{t("visitors.walkin.title")}</SheetTitle>
+          <SheetDescription>{t("visitors.walkin.description")}</SheetDescription>
         </SheetHeader>
 
         <div className="space-y-4 py-6">
@@ -126,8 +126,8 @@ export function AddFrequentVisitSheet({ open, onOpenChange, units, locations = [
             locations={locations}
             value={fields.unitId}
             onChange={(unitId) => set("unitId", unitId)}
-            label={t("visitors.create.unitLabel")}
-            emptyLabel={t("visitors.create.noSpecificUnit")}
+            label={t("visitors.walkin.unitLabel")}
+            placeholder={t("residents.create.selectUnitPlaceholder")}
             disabled={isSubmitting}
           />
 

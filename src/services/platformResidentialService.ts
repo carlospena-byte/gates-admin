@@ -82,4 +82,36 @@ async function listPriceHistory(residentialId: string): Promise<ApiResult<PriceH
   });
 }
 
-export const platformResidentialService = { create: createResidential, updateOwnerEmail, listPriceHistory };
+export type DeactivationReason = "discontinued" | "non_payment";
+
+/** Turns a residential off with a reason; see migration 20261216000200 for what each reason restricts. */
+async function deactivate(residentialId: string, reason: DeactivationReason): Promise<ApiResult<void>> {
+  return wrapResult("Failed to deactivate residential", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (requireSupabase() as any).rpc("deactivate_residential", {
+      _residential_id: residentialId,
+      _reason: reason,
+    });
+    if (error) throw error;
+  });
+}
+
+/** Reactivates a residential that stopped, restarting its monthly billing at `firstCharge` (yyyy-mm-dd). */
+async function reactivateWithBilling(residentialId: string, firstCharge: string): Promise<ApiResult<void>> {
+  return wrapResult("Failed to reactivate residential", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (requireSupabase() as any).rpc("reactivate_residential_with_billing", {
+      _residential_id: residentialId,
+      _first_charge: firstCharge,
+    });
+    if (error) throw error;
+  });
+}
+
+export const platformResidentialService = {
+  create: createResidential,
+  updateOwnerEmail,
+  listPriceHistory,
+  deactivate,
+  reactivateWithBilling,
+};

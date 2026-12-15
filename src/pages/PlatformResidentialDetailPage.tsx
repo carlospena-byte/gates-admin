@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
 import { IconArrowLeft } from "@tabler/icons-react";
 
 import { AppSidebar } from "@/components/AppSidebar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ResidentialActivationDialog } from "@/components/admin/ResidentialActivationDialog";
 import { ResidentialFormSheet } from "@/components/admin/ResidentialFormSheet";
 import { Switch } from "@/components/ui/switch";
 import { SummaryStat } from "@/components/ui/summary-stat";
@@ -34,7 +34,6 @@ export function PlatformResidentialDetailPage({ residentialId }: { residentialId
   const [residential, setResidential] = useState<ResidentialWithOwner | null>(null);
   const [metrics, setMetrics] = useState<OperationalMetrics | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [priceHistory, setPriceHistory] = useState<PriceHistoryEntry[]>([]);
@@ -64,23 +63,7 @@ export function PlatformResidentialDetailPage({ residentialId }: { residentialId
     void load();
   }, [load]);
 
-  const handleToggleActive = async () => {
-    if (!residential) return;
-    setIsSubmitting(true);
-    const result = await residentialService.update(residential.id, { is_active: !residential.is_active });
-    setIsSubmitting(false);
-
-    if (!result.success) {
-      toast.error(result.error.message);
-      return;
-    }
-    toast.success(
-      residential.is_active
-        ? t("platformAdmin.residentials.suspended", { name: residential.name })
-        : t("platformAdmin.residentials.activated", { name: residential.name }),
-    );
-    await load();
-  };
+  const [activationOpen, setActivationOpen] = useState(false);
 
   return (
     <div className="min-h-screen">
@@ -155,8 +138,7 @@ export function PlatformResidentialDetailPage({ residentialId }: { residentialId
                     </div>
                     <Switch
                       checked={residential.is_active}
-                      disabled={isSubmitting}
-                      onCheckedChange={handleToggleActive}
+                      onCheckedChange={() => setActivationOpen(true)}
                     />
                   </div>
 
@@ -247,6 +229,12 @@ export function PlatformResidentialDetailPage({ residentialId }: { residentialId
           ) : null}
         </div>
       </div>
+
+      <ResidentialActivationDialog
+        residential={activationOpen ? residential : null}
+        onClose={() => setActivationOpen(false)}
+        onDone={load}
+      />
     </div>
   );
 }

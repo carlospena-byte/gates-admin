@@ -5,7 +5,9 @@ import type { ResidentialRole } from "@/types/database.types";
 
 export type Access =
   | { kind: "platform_admin" }
-  | { kind: "residential_admin"; residentialId: string; role: ResidentialRole };
+  | { kind: "residential_admin"; residentialId: string; role: ResidentialRole }
+  /** The residential is deactivated: only a lock screen is shown (see SuspendedResidentialScreen). */
+  | { kind: "residential_suspended"; residentialId: string; role: ResidentialRole; reason: "discontinued" | "non_payment" };
 
 /** Only owner/admin can create, edit, or delete within a residential — security/member are read-only. */
 export function canManageResidential(role: ResidentialRole): boolean {
@@ -136,6 +138,22 @@ export function useAccess({
           residentialId: residentialUserRow.residential_id,
           role: residentialUserRow.role,
         });
+      }
+
+      // A deactivated residential blocks its data in the database; find out why to show the right screen.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: suspension } = await (readyClient as any).rpc("get_suspension_info", {
+        _residential_id: residentialUserRow.residential_id,
+      });
+      if (!isMounted) return;
+      if (suspension && suspension.is_active === false) {
+        setAccess({
+          kind: "residential_suspended",
+          residentialId: residentialUserRow.residential_id,
+          role: residentialUserRow.role as ResidentialRole,
+          reason: suspension.reason === "discontinued" ? "discontinued" : "non_payment",
+        });
+        return;
       }
 
       setAccess({

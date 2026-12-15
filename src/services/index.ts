@@ -51,5 +51,6 @@ export { guardService } from "./guardService";
 export type { CreatedGuard, GuardSignInError } from "./guardService";
 export { platformBillingService } from "./platformBillingService";
 export { platformPaymentInfoService } from "./platformPaymentInfoService";
+export { suspensionService } from "./suspensionService";
 export { platformResidentialService, RESIDENTIAL_CODE_RE } from "./platformResidentialService";
 export type { CreateResidentialParams, PriceHistoryEntry } from "./platformResidentialService";

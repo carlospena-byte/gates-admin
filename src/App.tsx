@@ -35,7 +35,8 @@ import { ChargeDetailPage } from "@/pages/ChargeDetailPage";
 import { FastlanePublicPage } from "@/pages/FastlanePublicPage";
 import { useI18n } from "@/i18n/useI18n";
 import { isMessageKey } from "@/i18n/messages";
-import { useAccess } from "@/state/useAccess";
+import { SuspendedResidentialScreen } from "@/components/SuspendedResidentialScreen";
+import { canManageResidential, useAccess } from "@/state/useAccess";
 import type { ResidentialRole } from "@/types/database.types";
 import { useSession } from "@/state/useSession";
 import {
@@ -284,6 +285,19 @@ export default function App() {
     return (
       <AppFrame>
         <PlatformDashboardPage />
+      </AppFrame>
+    );
+  }
+
+  // Deactivated residential: nothing but the lock screen (owner/admin of a non-payment suspension see how to pay).
+  if (access.kind === "residential_suspended") {
+    return (
+      <AppFrame>
+        <SuspendedResidentialScreen
+          residentialId={access.residentialId}
+          reason={access.reason}
+          isAdmin={canManageResidential(access.role)}
+        />
       </AppFrame>
     );
   }

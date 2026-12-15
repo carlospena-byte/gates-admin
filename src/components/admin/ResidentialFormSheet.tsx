@@ -90,8 +90,10 @@ export function ResidentialFormSheet({
   const unitLimitInvalid = unitLimit.trim()
     ? !Number.isInteger(unitLimitNumber) || unitLimitNumber < 1
     : !isEdit;
-  // Monthly total preview: max(price * units, monthly minimum). "Old" = saved price (edit) or list price (create).
-  const monthlyFor = (price: number) => Math.max(price * unitLimitNumber, MIN_MONTHLY_PRICE);
+  // Monthly total preview. The list price has a monthly minimum; a negotiated price overrides it.
+  // "Old" = saved price (edit) or list price (create).
+  const monthlyFor = (price: number) =>
+    price === LIST_PRICE_PER_UNIT ? Math.max(price * unitLimitNumber, MIN_MONTHLY_PRICE) : price * unitLimitNumber;
   const showTotals = !unitLimitInvalid && unitLimit.trim() !== "" && !agreedPriceInvalid;
   const priceDiffers = agreedPriceNumber !== originalPrice;
   const emailChanged = isEdit && ownerEmail.trim().toLowerCase() !== (residential?.profiles?.email ?? "").toLowerCase();
@@ -339,7 +341,7 @@ export function ResidentialFormSheet({
                       {formatCurrency(agreedPriceNumber)} × {unitLimitNumber} = {formatCurrency(monthlyFor(agreedPriceNumber))}
                     </p>
                   )}
-                  {agreedPriceNumber * unitLimitNumber < MIN_MONTHLY_PRICE ? (
+                  {agreedPriceNumber === LIST_PRICE_PER_UNIT && agreedPriceNumber * unitLimitNumber < MIN_MONTHLY_PRICE ? (
                     <p className="text-xs text-muted-foreground">
                       {t("platformAdmin.residentials.totals.minApplied", { min: formatCurrency(MIN_MONTHLY_PRICE) })}
                     </p>

@@ -43,34 +43,34 @@ declare global {
   }
 }
 
+let mapsPromise: Promise<GoogleMaps> | null = null;
+
+// importLibrary is only defined once Google's loader finishes, which can be after the script's
+// "load" event, so wait for the `callback` it invokes instead.
 function loadGoogleMaps(apiKey: string) {
   if (typeof window === "undefined") return Promise.reject(new Error("No window."));
   if (window.google?.maps?.importLibrary) return Promise.resolve(window.google);
+  if (mapsPromise) return mapsPromise;
 
-  const fail = () => new Error("Failed to load Google Maps script.");
-  const check = (resolve: (g: GoogleMaps) => void, reject: (e: Error) => void) => {
-    const g = window.google;
-    if (g?.maps?.importLibrary) resolve(g);
-    else reject(fail());
-  };
-
-  const existing = document.querySelector<HTMLScriptElement>('script[data-google-maps="1"]');
-  if (existing) {
-    return new Promise<GoogleMaps>((resolve, reject) => {
-      existing.addEventListener("load", () => check(resolve, reject));
-      existing.addEventListener("error", () => reject(fail()));
-    });
-  }
-
-  return new Promise<GoogleMaps>((resolve, reject) => {
+  mapsPromise = new Promise<GoogleMaps>((resolve, reject) => {
+    const fail = () => {
+      mapsPromise = null;
+      document.querySelector('script[data-google-maps="1"]')?.remove();
+      reject(new Error("Failed to load Google Maps script."));
+    };
+    const w = window as unknown as { __gmapsReady?: () => void };
+    w.__gmapsReady = () => {
+      if (window.google?.maps?.importLibrary) resolve(window.google);
+      else fail();
+    };
     const script = document.createElement("script");
     script.dataset.googleMaps = "1";
     script.async = true;
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&loading=async&v=weekly`;
-    script.onload = () => check(resolve, reject);
-    script.onerror = () => reject(fail());
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&loading=async&v=weekly&callback=__gmapsReady`;
+    script.onerror = fail;
     document.head.appendChild(script);
   });
+  return mapsPromise;
 }
 
 /**

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
 
 import { AppSidebar } from "@/components/AppSidebar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ResidentialActivationDialog } from "@/components/admin/ResidentialActivationDialog";
 import { ResidentialFormSheet } from "@/components/admin/ResidentialFormSheet";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -14,7 +14,7 @@ import { navigateToPlatformResidentialDetail } from "@/config/routes";
 import { usePaginatedSortedData } from "@/hooks/usePaginatedSortedData";
 import { formatCurrency } from "@/lib/utils";
 import { effectivePricePerUnit } from "@/lib/planPricing";
-import { authService, platformBillingService, residentialService, type ResidentialWithOwner } from "@/services";
+import { authService, residentialService, type ResidentialWithOwner } from "@/services";
 import { useSession } from "@/state/useSession";
 import { useI18n } from "@/i18n/useI18n";
 
@@ -25,7 +25,7 @@ export function PlatformResidentialsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [activationTarget, setActivationTarget] = useState<ResidentialWithOwner | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -43,26 +43,8 @@ export function PlatformResidentialsPage() {
     void load();
   }, [load]);
 
-  const handleToggleActive = async (residential: ResidentialWithOwner) => {
-    setTogglingId(residential.id);
-    // Turning a residential back on grants a grace window until its next billing cycle,
-    // so the nightly job doesn't deactivate it again for an overdue invoice right away.
-    const result = residential.is_active
-      ? await residentialService.update(residential.id, { is_active: false })
-      : await platformBillingService.reactivate(residential.id);
-    setTogglingId(null);
-
-    if (!result.success) {
-      toast.error(result.error.message);
-      return;
-    }
-    toast.success(
-      residential.is_active
-        ? t("platformAdmin.residentials.suspended", { name: residential.name })
-        : t("platformAdmin.residentials.activated", { name: residential.name }),
-    );
-    await load();
-  };
+  // Turning off asks why (it decides who is blocked); turning on may ask for a new first charge date.
+  const handleToggleActive = (residential: ResidentialWithOwner) => setActivationTarget(residential);
 
   const {
     paginatedData: paginatedResidentials,
@@ -138,8 +120,7 @@ export function PlatformResidentialsPage() {
                           <TableCell>
                             <Switch
                               checked={r.is_active}
-                              disabled={togglingId === r.id}
-                              onCheckedChange={() => handleToggleActive(r)}
+                                                            onCheckedChange={() => handleToggleActive(r)}
                               aria-label={
                                 r.is_active
                                   ? t("platformAdmin.residentials.setSuspended", { name: r.name })
@@ -182,6 +163,12 @@ export function PlatformResidentialsPage() {
           </Card>
         </div>
       </div>
+
+      <ResidentialActivationDialog
+        residential={activationTarget}
+        onClose={() => setActivationTarget(null)}
+        onDone={load}
+      />
     </div>
   );
 }

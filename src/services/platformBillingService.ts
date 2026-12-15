@@ -9,17 +9,12 @@
 import { requireSupabase } from "@/lib/supabaseClient";
 import { unwrap, wrapResult, type ApiResult } from "./apiResult";
 import type { PaymentMethod } from "@/types/billing.types";
-import type { ResidentialInvoice, TrialResidential } from "@/types/platformBilling.types";
+import type { ResidentialInvoice, UpcomingCharge } from "@/types/platformBilling.types";
 
 // The view and new columns aren't in the generated types; the cast is scoped to this module.
 const db = () => requireSupabase() as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const LIMIT = 2000;
-
-function todayIso(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
 
 /** Runs invoice generation + auto-suspension now (the nightly job does the same). */
 function refresh(): Promise<ApiResult<void>> {
@@ -38,17 +33,13 @@ function listInvoices(): Promise<ApiResult<ResidentialInvoice[]>> {
   });
 }
 
-/** Residentials still inside their free trial. */
-function listTrials(): Promise<ApiResult<TrialResidential[]>> {
-  return wrapResult("Failed to load trials", async () => {
-    const rows = await unwrap<TrialResidential[]>(
-      db()
-        .from("residentials")
-        .select("id, name, trial_ends_at")
-        .gt("trial_ends_at", todayIso())
-        .order("trial_ends_at", { ascending: true }),
+/** Next charge of every active residential (in trial or waiting for their next invoice). */
+function listUpcoming(): Promise<ApiResult<UpcomingCharge[]>> {
+  return wrapResult("Failed to load upcoming charges", async () => {
+    const rows = await unwrap<UpcomingCharge[]>(
+      db().from("v_residential_upcoming").select("*").order("next_due_date", { ascending: true }),
     );
-    return rows ?? [];
+    return (rows ?? []).map((row) => ({ ...row, amount: Number(row.amount), price_per_unit: Number(row.price_per_unit) }));
   });
 }
 
@@ -91,4 +82,13 @@ function reactivate(residentialId: string): Promise<ApiResult<string>> {
   });
 }
 
-export const platformBillingService = { refresh, listInvoices, listTrials, markPaid, reopen, voidInvoice, reactivate };
+/** Issues the residential's next invoice now instead of 7 days before its due date. */
+function generateInvoiceNow(residentialId: string): Promise<ApiResult<string>> {
+  return wrapResult("Failed to issue invoice", async () => {
+    const { data, error } = await db().rpc("generate_residential_invoice_now", { _residential_id: residentialId });
+    if (error) throw error;
+    return String(data);
+  });
+}
+
+export const platformBillingService = { refresh, listInvoices, listUpcoming, generateInvoiceNow, markPaid, reopen, voidInvoice, reactivate };

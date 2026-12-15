@@ -33,8 +33,14 @@ export interface ResidentialInvoice {
   suspend_on: string;
 }
 
-export interface TrialResidential {
-  id: string;
-  name: string;
+/** Next charge per active residential (v_residential_upcoming). Invoices are issued 7 days before next_due_date. */
+export interface UpcomingCharge {
+  residential_id: string;
+  residential_name: string;
   trial_ends_at: string;
+  in_trial: boolean;
+  next_due_date: string;
+  units: number;
+  price_per_unit: number;
+  amount: number;
 }

@@ -5,6 +5,8 @@ import { Spinner } from "@/components/LoadingStates";
 import { GoogleMapPicker } from "@/components/GoogleMapPicker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
+import { toIso } from "@/lib/date-iso";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { formatCurrency } from "@/lib/utils";
@@ -18,7 +20,14 @@ import {
   type ResidentialWithOwner,
 } from "@/services";
 
-const DEFAULT_CENTER = { lat: 18.4861, lng: -69.9312 };
+/** One calendar month from today (yyyy-mm-dd), the default free trial. */
+function defaultTrialEnd() {
+  const d = new Date();
+  d.setMonth(d.getMonth() + 1);
+  return toIso(d);
+}
+
+const DEFAULT_CENTER = { lat: 13.6929, lng: -89.2182 }; // San Salvador, El Salvador
 
 /**
  * Create (no `residential`) or edit (`residential` given) form. Same fields in both modes;
@@ -44,6 +53,7 @@ export function ResidentialFormSheet({
   const [agreedPrice, setAgreedPrice] = useState(String(LIST_PRICE_PER_UNIT));
   const [priceNote, setPriceNote] = useState("");
   const [unitLimit, setUnitLimit] = useState("");
+  const [trialEndsAt, setTrialEndsAt] = useState(defaultTrialEnd);
   const [ownerEmail, setOwnerEmail] = useState("");
   const [ownerFirstName, setOwnerFirstName] = useState("");
   const [ownerLastName, setOwnerLastName] = useState("");
@@ -63,6 +73,7 @@ export function ResidentialFormSheet({
     setAgreedPrice(String(residential.price_per_unit_override ?? LIST_PRICE_PER_UNIT));
     setPriceNote(residential.price_note ?? "");
     setUnitLimit(residential.unit_limit != null ? String(residential.unit_limit) : "");
+    setTrialEndsAt(residential.trial_ends_at ?? defaultTrialEnd());
     setOwnerEmail(residential.profiles?.email ?? "");
     setOwnerFirstName(residential.profiles?.first_name ?? "");
     setOwnerLastName(residential.profiles?.last_name ?? "");
@@ -70,7 +81,8 @@ export function ResidentialFormSheet({
   }, [open, residential]);
 
   const handleLocation = useCallback((v: { lat: number; lng: number }) => setLocation(v), []);
-  const codeValid = RESIDENTIAL_CODE_RE.test(code);
+  // A saved code stays valid as-is (legacy codes may be lowercase); only a changed code must match the format.
+  const codeValid = (isEdit && code === residential?.code) || RESIDENTIAL_CODE_RE.test(code);
   const agreedPriceNumber = agreedPrice.trim() ? Number(agreedPrice) : LIST_PRICE_PER_UNIT;
   const agreedPriceInvalid =
     !Number.isFinite(agreedPriceNumber) || agreedPriceNumber < MIN_NEGOTIATED_PRICE_PER_UNIT;
@@ -85,6 +97,8 @@ export function ResidentialFormSheet({
     : noteStale
       ? t("platformAdmin.residentials.agreedPrice.noteChanged")
       : null;
+  // Editing: once the trial ended the billing anchor is fixed (invoices already follow it).
+  const trialLocked = isEdit && !!residential?.trial_ends_at && residential.trial_ends_at <= toIso(new Date());
   const unitLimitNumber = Number(unitLimit);
   // Existing residentials created before the limit existed may keep it empty (no limit) while editing.
   const unitLimitInvalid = unitLimit.trim()
@@ -100,6 +114,7 @@ export function ResidentialFormSheet({
   const canSubmit =
     !agreedPriceInvalid &&
     !unitLimitInvalid &&
+    !!trialEndsAt &&
     !noteError &&
     name.trim() && address.trim() && location && codeValid && /\S+@\S+\.\S+/.test(ownerEmail) && !isSubmitting;
   const ownerEmailHint = isEdit && emailChanged ? t("platformAdmin.residentials.edit.ownerEmailHint") : null;
@@ -129,6 +144,7 @@ export function ResidentialFormSheet({
       price_per_unit_override: agreedPriceNumber === LIST_PRICE_PER_UNIT ? null : agreedPriceNumber,
       price_note: adjusted ? priceNote.trim() : null,
       unit_limit: unitLimit.trim() ? unitLimitNumber : null,
+      ...(trialLocked ? {} : { trial_ends_at: trialEndsAt }),
     });
     if (!result.success) {
       setIsSubmitting(false);
@@ -173,6 +189,7 @@ export function ResidentialFormSheet({
       // Only store an override when it differs from the list price.
       pricePerUnitOverride: agreedPriceNumber === LIST_PRICE_PER_UNIT ? undefined : agreedPriceNumber,
       priceNote: adjusted ? priceNote.trim() : undefined,
+      trialEndsAt,
       ownerEmail: ownerEmail.trim(),
       ownerFirstName: ownerFirstName.trim() || undefined,
       ownerLastName: ownerLastName.trim() || undefined,
@@ -190,6 +207,7 @@ export function ResidentialFormSheet({
     setAgreedPrice(String(LIST_PRICE_PER_UNIT));
     setPriceNote("");
     setUnitLimit("");
+    setTrialEndsAt(defaultTrialEnd());
     setOwnerEmail("");
     setOwnerFirstName("");
     setOwnerLastName("");
@@ -213,7 +231,7 @@ export function ResidentialFormSheet({
             </Alert>
           ) : null}
 
-          <section className="space-y-4">
+          <section className="space-y-4 border-t border-border pt-6 first:border-t-0 first:pt-0">
             <h3 className="text-sm font-semibold">{t("platformAdmin.residentials.new.section.owner")}</h3>
             <div className="grid gap-4 md:grid-cols-3">
               <Input
@@ -239,9 +257,9 @@ export function ResidentialFormSheet({
             {ownerEmailHint ? <p className="text-xs text-muted-foreground">{ownerEmailHint}</p> : null}
           </section>
 
-          <section className="space-y-4">
+          <section className="space-y-4 border-t border-border pt-6 first:border-t-0 first:pt-0">
             <h3 className="text-sm font-semibold">{t("platformAdmin.residentials.new.section.residential")}</h3>
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="grid items-stretch gap-4 md:grid-cols-2">
               <div className="space-y-4">
                 <Input label={t("common.name")} value={name} onChange={(e) => setName(e.target.value)} disabled={isSubmitting} />
                 <div className="space-y-1">
@@ -275,9 +293,9 @@ export function ResidentialFormSheet({
             </div>
           </section>
 
-          <section className="space-y-4">
+          <section className="space-y-4 border-t border-border pt-6 first:border-t-0 first:pt-0">
             <h3 className="text-sm font-semibold">{t("platformAdmin.residentials.new.section.plan")}</h3>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid items-start gap-4 md:grid-cols-2">
               <div className="space-y-1">
                 <Input
                   label={t("platformAdmin.residentials.unitLimit.label")}
@@ -313,7 +331,7 @@ export function ResidentialFormSheet({
                 </p>
               </div>
               {showTotals ? (
-                <div className="space-y-2 rounded-lg border bg-muted/40 p-4 md:col-span-3">
+                <div className="space-y-2 rounded-lg border bg-muted/40 p-4 md:col-span-2">
                   <h4 className="text-xs font-semibold uppercase text-muted-foreground">
                     {t("platformAdmin.residentials.totals.title")}
                   </h4>
@@ -348,14 +366,27 @@ export function ResidentialFormSheet({
                   ) : null}
                 </div>
               ) : null}
-              <div className="md:col-span-3">
+              <div className="space-y-1">
+                <DatePicker
+                  mode="single"
+                  label={t("platformAdmin.residentials.trial.label")}
+                  value={trialEndsAt}
+                  onChange={setTrialEndsAt}
+                  min={toIso(new Date())}
+                  disabled={isSubmitting || trialLocked}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {trialLocked ? t("platformAdmin.residentials.trial.locked") : t("platformAdmin.residentials.trial.hint")}
+                </p>
+              </div>
+              <div className="space-y-1">
                 <Input
                   label={t("platformAdmin.residentials.agreedPrice.note")}
                   value={priceNote}
                   onChange={(e) => setPriceNote(e.target.value)}
                   disabled={isSubmitting}
                 />
-                {noteError ? <p className="mt-1 text-xs text-destructive">{noteError}</p> : null}
+                {noteError ? <p className="text-xs text-destructive">{noteError}</p> : null}
               </div>
             </div>
           </section>

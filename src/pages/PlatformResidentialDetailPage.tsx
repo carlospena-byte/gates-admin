@@ -21,12 +21,14 @@ import {
   type ResidentialWithOwner,
 } from "@/services";
 import { computeMonthlyPrice, effectivePricePerUnit } from "@/lib/planPricing";
+import { toIso } from "@/lib/date-iso";
 import { formatCurrency } from "@/lib/utils";
 import { useSession } from "@/state/useSession";
 import { useI18n } from "@/i18n/useI18n";
 
 export function PlatformResidentialDetailPage({ residentialId }: { residentialId: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const todayIso = toIso(new Date());
   const { session } = useSession();
   const [residential, setResidential] = useState<ResidentialWithOwner | null>(null);
   const [metrics, setMetrics] = useState<OperationalMetrics | null>(null);
@@ -175,10 +177,21 @@ export function PlatformResidentialDetailPage({ residentialId }: { residentialId
                       <div>
                         <dt className="text-muted-foreground">{t("platformAdmin.residentials.estimatedMonthlyLabel")}</dt>
                         <dd className="text-foreground">
-                          {formatCurrency(computeMonthlyPrice(metrics.activeProperties, residential.price_per_unit_override))}
+                          {formatCurrency(computeMonthlyPrice(residential.unit_limit ?? metrics.activeProperties, residential.price_per_unit_override))}
                         </dd>
                       </div>
                     ) : null}
+                    <div>
+                      <dt className="text-muted-foreground">{t("platformAdmin.residentials.trial.detailLabel")}</dt>
+                      <dd className="text-foreground">
+                        {t(
+                          residential.trial_ends_at > todayIso
+                            ? "platformAdmin.residentials.trial.endsOn"
+                            : "platformAdmin.residentials.trial.endedOn",
+                          { date: new Date(`${residential.trial_ends_at}T00:00:00`).toLocaleDateString(locale) },
+                        )}
+                      </dd>
+                    </div>
                     <div>
                       <dt className="text-muted-foreground">{t("platformAdmin.residentials.createdAt")}</dt>
                       <dd className="text-foreground">

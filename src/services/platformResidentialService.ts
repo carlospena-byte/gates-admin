@@ -20,6 +20,8 @@ export interface CreateResidentialParams {
   /** Agreed price per unit/mo; omit to use the list price. */
   pricePerUnitOverride?: number;
   priceNote?: string;
+  /** Last day of the free trial (yyyy-mm-dd); omit for one month from today. */
+  trialEndsAt?: string;
   ownerEmail: string;
   ownerFirstName?: string;
   ownerLastName?: string;

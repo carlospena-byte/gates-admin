@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { Input } from "@/components/ui/input";
+
 import { useI18n } from "@/i18n/useI18n";
 
 type LatLng = { lat: number; lng: number };
@@ -15,15 +17,23 @@ type GoogleMarker = {
   setPosition(position: LatLng): void;
   addListener(eventName: "dragend", handler: (event: GoogleMapClickEvent) => void): void;
 };
-// Places API (New): PlaceAutocompleteElement + Place.fetchFields (the legacy Autocomplete is no longer enabled).
+// Places API (New): AutocompleteSuggestion + Place.fetchFields (the legacy Autocomplete is no longer enabled).
 type NewPlace = {
   fetchFields(options: { fields: string[] }): Promise<unknown>;
   formattedAddress?: string | null;
   displayName?: string | null;
   location?: GoogleLatLng | null;
 };
-type PlaceSelectEvent = Event & { placePrediction: { toPlace(): NewPlace } };
-type PlaceAutocompleteElement = HTMLElement;
+type PlacePrediction = { text: { text: string }; toPlace(): NewPlace };
+type SessionToken = object;
+type PlacesLibrary = {
+  AutocompleteSessionToken: new () => SessionToken;
+  AutocompleteSuggestion: {
+    fetchAutocompleteSuggestions(request: Record<string, unknown>): Promise<{
+      suggestions: { placePrediction: PlacePrediction | null }[];
+    }>;
+  };
+};
 type GoogleMaps = {
   maps: {
     Map: new (
@@ -31,9 +41,7 @@ type GoogleMaps = {
       options: { center: LatLng; zoom: number; disableDefaultUI: boolean; zoomControl: boolean },
     ) => GoogleMap;
     Marker: new (options: { map: GoogleMap; draggable: boolean }) => GoogleMarker;
-    importLibrary(name: "places"): Promise<{
-      PlaceAutocompleteElement: new (options?: Record<string, unknown>) => PlaceAutocompleteElement;
-    }>;
+    importLibrary(name: "places"): Promise<PlacesLibrary>;
   };
 };
 
@@ -92,7 +100,12 @@ export function GoogleMapPicker({
 }) {
   const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const searchRef = useRef<HTMLDivElement | null>(null);
+  const placesRef = useRef<PlacesLibrary | null>(null);
+  const tokenRef = useRef<SessionToken | null>(null);
+  const [query, setQuery] = useState("");
+  const [suggestions, setSuggestions] = useState<PlacePrediction[]>([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
   const mapRef = useRef<GoogleMap | null>(null);
   const markerRef = useRef<GoogleMarker | null>(null);
   const [error, setError] = useState<string>("");
@@ -135,20 +148,8 @@ export function GoogleMapPicker({
 
         g.maps
           .importLibrary("places")
-          .then(({ PlaceAutocompleteElement }) => {
-            if (!isMounted || !searchRef.current || searchRef.current.childElementCount) return;
-            const el = new PlaceAutocompleteElement();
-            el.style.width = "100%";
-            searchRef.current.appendChild(el);
-            el.addEventListener("gmp-select", async (ev) => {
-              const place = (ev as PlaceSelectEvent).placePrediction.toPlace();
-              await place.fetchFields({ fields: ["formattedAddress", "displayName", "location"] });
-              const loc = place.location;
-              if (!loc) return;
-              onChangeRef.current({ lat: loc.lat(), lng: loc.lng() });
-              const address = place.formattedAddress ?? place.displayName;
-              if (address) onAddressRef.current?.(address);
-            });
+          .then((places) => {
+            if (isMounted) placesRef.current = places;
           })
           .catch(() => {
             if (isMounted) setError(t("map.failedLoad"));
@@ -171,6 +172,72 @@ export function GoogleMapPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiKey]);
 
+  // Debounced Places (New) autocomplete, biased to the default center without hiding other results.
+  useEffect(() => {
+    const places = placesRef.current;
+    const text = query.trim();
+    if (!places || text.length < 3) {
+      setSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        tokenRef.current ??= new places.AutocompleteSessionToken();
+        const { suggestions: found } = await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+          input: text,
+          sessionToken: tokenRef.current,
+          locationBias: { center: defaultCenter, radius: 50000 },
+          region: "sv",
+        });
+        if (cancelled) return;
+        setSuggestions(found.flatMap((x) => (x.placePrediction ? [x.placePrediction] : [])));
+        setActive(-1);
+      } catch {
+        if (!cancelled) setSuggestions([]);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
+  const selectPrediction = async (prediction: PlacePrediction) => {
+    setOpen(false);
+    setSuggestions([]);
+    setQuery(prediction.text.text);
+    tokenRef.current = null; // a session ends once a place is fetched
+    try {
+      const place = prediction.toPlace();
+      await place.fetchFields({ fields: ["formattedAddress", "displayName", "location"] });
+      const loc = place.location;
+      if (!loc) return;
+      onChangeRef.current({ lat: loc.lat(), lng: loc.lng() });
+      const address = place.formattedAddress ?? place.displayName;
+      if (address) onAddressRef.current?.(address);
+    } catch {
+      setError(t("map.failedLoad"));
+    }
+  };
+
+  const onSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!suggestions.length) return;
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      setActive((i) => (i + step + suggestions.length) % suggestions.length);
+      setOpen(true);
+    } else if (e.key === "Enter") {
+      e.preventDefault(); // never submit the surrounding form from the search box
+      const pick = suggestions[active] ?? suggestions[0];
+      if (open && pick) void selectPrediction(pick);
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  };
+
   // Keep the pin and view in sync with the value.
   useEffect(() => {
     if (!value || !mapRef.current || !markerRef.current) return;
@@ -184,12 +251,46 @@ export function GoogleMapPicker({
   }
 
   return (
-    <div className="space-y-2">
-      <div className="space-y-1">
-        <div className="text-sm font-medium">{t("map.search")}</div>
-        <div ref={searchRef} />
+    <div className="flex h-full flex-col gap-3">
+      <div className="relative">
+        <Input
+          label={t("map.search")}
+          placeholder={t("map.searchPlaceholder")}
+          autoComplete="off"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+          onKeyDown={onSearchKeyDown}
+        />
+        {open && suggestions.length ? (
+          <ul
+            role="listbox"
+            className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-input bg-gates-surface py-1 shadow-lg"
+          >
+            {suggestions.map((p, i) => (
+              <li
+                key={p.text.text + i}
+                role="option"
+                aria-selected={i === active}
+                // mousedown (not click) so the input's blur doesn't close the list first
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  void selectPrediction(p);
+                }}
+                onMouseEnter={() => setActive(i)}
+                className={`cursor-pointer px-4 py-2 text-sm ${i === active ? "bg-muted" : ""}`}
+              >
+                {p.text.text}
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
-      <div ref={containerRef} className="h-[300px] w-full overflow-hidden rounded-md border" />
+      <div ref={containerRef} className="min-h-[260px] w-full flex-1 overflow-hidden rounded-lg border border-input" />
       {error ? <div className="text-xs text-destructive">{error}</div> : null}
     </div>
   );

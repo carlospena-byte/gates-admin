@@ -11,8 +11,8 @@ import { isGuardEmail } from "@/lib/guardAccount";
 const GUARD_CODE_KEY = "guard_residential_code";
 
 // Visual language of the vecinoo.app landing: paper background, deep-green panel, lime accent,
-// Bricolage Grotesque + Instrument Serif, underlined fields and ink pill buttons.
-const DISPLAY_FONT = "'Bricolage Grotesque', 'Manrope', system-ui, sans-serif";
+// Manrope (platform font) + Instrument Serif, underlined fields and ink pill buttons.
+const DISPLAY_FONT = "'Manrope', system-ui, sans-serif";
 const SERIF_FONT = "'Instrument Serif', Georgia, serif";
 const landingField =
   "h-[68px] rounded-none border-0 border-b-[1.5px] border-[rgba(15,26,20,.14)] bg-transparent px-0 " +

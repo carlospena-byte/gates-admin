@@ -9,6 +9,7 @@ export const RESIDENT_STATUS_BADGE_VARIANT: Record<ResidentStatus, "default" | "
   invited: "secondary",
   expired: "destructive",
   not_invited: "outline",
+  inactive: "outline",
 };
 
 export function residentStatusMessageKey(status: ResidentStatus) {

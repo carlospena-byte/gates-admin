@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/LoadingStates";
 import { Pagination } from "@/components/Pagination";
 import { usePaginatedSortedData } from "@/hooks/usePaginatedSortedData";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { useI18n } from "@/i18n/useI18n";
 
 interface NamedTypeEntity {
@@ -85,7 +85,7 @@ export function NamedTypeTable<T extends NamedTypeEntity>({
   };
 
   const handleDelete = (id: string, name: string) => {
-    confirmDeleteToast(name, async () => {
+    confirmDelete(name, async () => {
       await onDelete(id);
     });
   };

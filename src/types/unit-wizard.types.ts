@@ -119,10 +119,12 @@ export type ResidentWithUnit = UnitResident & {
 
 // Derived from unit_residents_with_status: whether the resident already has
 // real app access (unit_members), a live/expired invitation, or neither.
-export type ResidentStatus = "active" | "invited" | "expired" | "not_invited";
+export type ResidentStatus = "active" | "invited" | "expired" | "not_invited" | "inactive";
 
 export type ResidentWithStatus = ResidentWithUnit & {
   status: ResidentStatus;
+  /** The unit's single owner — the only resident with voice and vote. */
+  is_owner: boolean;
 };
 
 export type RentalType = "monthly" | "short_term";

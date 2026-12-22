@@ -24,4 +24,4 @@ export type InsertResidential = TablesInsert<"residentials">;
 export type InsertUnit = TablesInsert<"units">;
 export type InsertUnitMember = TablesInsert<"unit_members">;
 
-export type ResidentialRole = "owner" | "admin" | "security" | "member";
+export type ResidentialRole = "owner" | "admin" | "security" | "member" | "treasurer" | "board";

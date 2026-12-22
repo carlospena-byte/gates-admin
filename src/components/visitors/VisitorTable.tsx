@@ -14,7 +14,7 @@ import { Spinner } from "@/components/LoadingStates";
 import { Pagination } from "@/components/Pagination";
 import { SortableTableHead } from "@/components/SortableTableHead";
 import { DeleteIcon } from "@/components/icons";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { usePaginatedSortedData } from "@/hooks/usePaginatedSortedData";
 import { useI18n } from "@/i18n/useI18n";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
@@ -209,7 +209,7 @@ export function VisitorTable({
   };
 
   const handleDelete = (id: string, name: string | null) => {
-    confirmDeleteToast(name ?? t("visitors.table.pendingRegistration"), async () => {
+    confirmDelete(name ?? t("visitors.table.pendingRegistration"), async () => {
       await onDelete(id);
     });
   };

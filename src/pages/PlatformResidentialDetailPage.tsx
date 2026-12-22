@@ -20,7 +20,7 @@ import {
   type OperationalMetrics,
   type ResidentialWithOwner,
 } from "@/services";
-import { computeMonthlyPrice, effectivePricePerUnit } from "@/lib/planPricing";
+import { computeMonthlyPrice, effectivePricePerUnit, type BillingInterval } from "@/lib/planPricing";
 import { countryName } from "@/lib/countries";
 import { toIso } from "@/lib/date-iso";
 import { formatCurrency } from "@/lib/utils";
@@ -150,7 +150,9 @@ export function PlatformResidentialDetailPage({ residentialId }: { residentialId
                     <div>
                       <dt className="text-muted-foreground">{t("platformAdmin.residentials.pricePerUnit")}</dt>
                       <dd className="text-foreground">
-                        {formatCurrency(effectivePricePerUnit(residential.price_per_unit_override))}
+                        {residential.is_billable === false
+                          ? t("platformAdmin.residentials.billable.off")
+                          : formatCurrency(effectivePricePerUnit(residential.price_per_unit_override))}
                         {residential.price_note ? (
                           <span className="block text-xs text-muted-foreground">{residential.price_note}</span>
                         ) : null}
@@ -164,6 +166,12 @@ export function PlatformResidentialDetailPage({ residentialId }: { residentialId
                         </dd>
                       </div>
                     ) : null}
+                    <div>
+                      <dt className="text-muted-foreground">{t("platformAdmin.residentials.billingInterval.label")}</dt>
+                      <dd className="text-foreground">
+                        {t(`platformAdmin.residentials.billingInterval.option.${(residential.billing_interval_months ?? 1) as BillingInterval}`)}
+                      </dd>
+                    </div>
                     <div>
                       <dt className="text-muted-foreground">{t("platformAdmin.residentials.country.label")}</dt>
                       <dd className="text-foreground">{countryName(residential.country_code, locale)}</dd>

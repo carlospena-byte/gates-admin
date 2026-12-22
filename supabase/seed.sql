@@ -70,7 +70,7 @@ BEGIN
   END IF;
 
   -- Create Owner user (only if doesn't exist)
-  SELECT id INTO owner_id FROM auth.users WHERE email = 'owner@residential.com' LIMIT 1;
+  SELECT id INTO owner_id FROM auth.users WHERE email = 'owner@vecinoo.app' LIMIT 1;
   IF owner_id IS NULL THEN
     INSERT INTO auth.users (
       id,
@@ -97,7 +97,7 @@ BEGIN
     ) VALUES (
       gen_random_uuid(),
       '00000000-0000-0000-0000-000000000000',
-      'owner@residential.com',
+      'owner@vecinoo.app',
       crypt('test123', gen_salt('bf')),
       now(),
       now(),
@@ -121,7 +121,7 @@ BEGIN
   END IF;
 
   -- Create Admin user (only if doesn't exist)
-  SELECT id INTO admin_id FROM auth.users WHERE email = 'admin@residential.com' LIMIT 1;
+  SELECT id INTO admin_id FROM auth.users WHERE email = 'admin@vecinoo.app' LIMIT 1;
   IF admin_id IS NULL THEN
     INSERT INTO auth.users (
       id,
@@ -148,7 +148,7 @@ BEGIN
     ) VALUES (
       gen_random_uuid(),
       '00000000-0000-0000-0000-000000000000',
-      'admin@residential.com',
+      'admin@vecinoo.app',
       crypt('test123', gen_salt('bf')),
       now(),
       now(),
@@ -227,14 +227,14 @@ BEGIN
   -- ============================================================================
 
   INSERT INTO public.profiles (user_id, email, first_name, last_name)
-  VALUES (owner_id, 'owner@residential.com', 'John', 'Owner')
+  VALUES (owner_id, 'owner@vecinoo.app', 'John', 'Owner')
   ON CONFLICT (user_id) DO UPDATE SET
     email = EXCLUDED.email,
     first_name = EXCLUDED.first_name,
     last_name = EXCLUDED.last_name;
 
   INSERT INTO public.profiles (user_id, email, first_name, last_name)
-  VALUES (admin_id, 'admin@residential.com', 'Jane', 'Admin')
+  VALUES (admin_id, 'admin@vecinoo.app', 'Jane', 'Admin')
   ON CONFLICT (user_id) DO UPDATE SET
     email = EXCLUDED.email,
     first_name = EXCLUDED.first_name,
@@ -402,8 +402,8 @@ BEGIN
   RAISE NOTICE '';
   RAISE NOTICE '📋 Test Credentials (Password & OTP):';
   RAISE NOTICE '  - Platform Admin: platformadmin@example.com / test123';
-  RAISE NOTICE '  - Owner:          owner@residential.com / test123';
-  RAISE NOTICE '  - Admin:          admin@residential.com / test123';
+  RAISE NOTICE '  - Owner:          owner@vecinoo.app / test123';
+  RAISE NOTICE '  - Admin:          admin@vecinoo.app / test123';
   RAISE NOTICE '  - Security:       security@residential.com / test123';
   RAISE NOTICE '';
   RAISE NOTICE '🏢 Demo Residential: "Demo Residential Complex"';

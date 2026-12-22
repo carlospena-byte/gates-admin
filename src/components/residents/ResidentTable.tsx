@@ -4,7 +4,7 @@
  */
 
 import { useState } from "react";
-import { IconMailForward } from "@tabler/icons-react";
+import { IconCrown, IconCrownOff, IconMailForward } from "@tabler/icons-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,7 @@ import { Spinner } from "@/components/LoadingStates";
 import { Pagination } from "@/components/Pagination";
 import { SortableTableHead } from "@/components/SortableTableHead";
 import { DeleteIcon, EditIcon } from "@/components/icons";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { ResidentConfirmDialog, type ResidentConfirmMode } from "@/components/residents/ResidentConfirmDialog";
 import { usePaginatedSortedData } from "@/hooks/usePaginatedSortedData";
 import { navigateToUnitDetail } from "@/config/routes";
 import { useI18n } from "@/i18n/useI18n";
@@ -26,7 +26,8 @@ interface ResidentTableProps {
   isLoading: boolean;
   isSubmitting: boolean;
   canManage: boolean;
-  onToggleActive: (id: string, currentStatus: boolean) => void;
+  onSetActive: (id: string, active: boolean) => Promise<boolean>;
+  onSetOwner: (resident: ResidentWithStatus, isOwner: boolean) => Promise<boolean>;
   onDelete: (id: string) => Promise<boolean>;
   onInvite: (resident: ResidentWithStatus) => Promise<void>;
   onEdit: (resident: ResidentWithStatus) => void;
@@ -37,7 +38,8 @@ export function ResidentTable({
   isLoading,
   isSubmitting,
   canManage,
-  onToggleActive,
+  onSetActive,
+  onSetOwner,
   onDelete,
   onInvite,
   onEdit,
@@ -45,6 +47,7 @@ export function ResidentTable({
   const { t } = useI18n();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isBulkInviting, setIsBulkInviting] = useState(false);
+  const [pending, setPending] = useState<{ resident: ResidentWithStatus; mode: ResidentConfirmMode } | null>(null);
   const {
     paginatedData: paginatedResidents,
     totalItems,
@@ -62,20 +65,18 @@ export function ResidentTable({
     itemsPerPage: 10,
   });
 
-  const handleDelete = (resident: ResidentWithStatus) => {
-    const description =
-      resident.status === "active" ? t("residents.remove.confirmActiveDescription") : undefined;
-    confirmDeleteToast(
-      resident.full_name,
-      async () => {
-        await onDelete(resident.id);
-      },
-      description,
-    );
+  const ownerOfUnit = (unitId: string) => residents.find((r) => r.unit_id === unitId && r.is_owner) ?? null;
+
+  // Marking a resident when the unit already has an owner transfers the role,
+  // and clearing it leaves the unit without one: both ask first.
+  const requestOwnerChange = (resident: ResidentWithStatus) => {
+    if (resident.is_owner) setPending({ resident, mode: "unsetOwner" });
+    else if (ownerOfUnit(resident.unit_id)) setPending({ resident, mode: "transfer" });
+    else void onSetOwner(resident, true);
   };
 
   // Residents who still need an invitation (not yet active) can be invited in one go.
-  const invitable = residents.filter((resident) => resident.status !== "active");
+  const invitable = residents.filter((resident) => resident.status !== "active" && resident.status !== "inactive");
   const selectedInvitable = invitable.filter((resident) => selectedIds.has(resident.id));
   const allSelected = invitable.length > 0 && selectedInvitable.length === invitable.length;
   const showSelection = canManage && invitable.length > 0;
@@ -159,12 +160,17 @@ export function ResidentTable({
                     <Checkbox
                       checked={selectedIds.has(resident.id)}
                       onCheckedChange={() => toggleOne(resident.id)}
-                      disabled={resident.status === "active" || isSubmitting || isBulkInviting}
+                      disabled={resident.status === "active" || resident.status === "inactive" || isSubmitting || isBulkInviting}
                       aria-label={resident.full_name}
                     />
                   </TableCell>
                 )}
-                <TableCell className="font-medium">{resident.full_name}</TableCell>
+                <TableCell className="font-medium">
+                  <span className="inline-flex items-center gap-2">
+                    {resident.full_name}
+                    {resident.is_owner && <Badge variant="secondary">{t("residents.owner.badge")}</Badge>}
+                  </span>
+                </TableCell>
                 <TableCell>
                   {resident.units?.name ? (
                     <button
@@ -186,7 +192,9 @@ export function ResidentTable({
                 <TableCell>
                   <Switch
                     checked={resident.is_active}
-                    onCheckedChange={() => onToggleActive(resident.id, resident.is_active)}
+                    onCheckedChange={(checked) =>
+                      checked ? void onSetActive(resident.id, true) : setPending({ resident, mode: "deactivate" })
+                    }
                     disabled={isSubmitting || !canManage}
                     aria-label={t("residents.table.setActiveAriaLabel", {
                       name: resident.full_name,
@@ -197,7 +205,7 @@ export function ResidentTable({
                 <TableCell className="text-right">
                   {canManage && (
                     <>
-                      {resident.status !== "active" && (
+                      {resident.status !== "active" && resident.status !== "inactive" && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -212,6 +220,17 @@ export function ResidentTable({
                           <IconMailForward className="h-4 w-4" />
                         </Button>
                       )}
+                      {resident.is_active && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => requestOwnerChange(resident)}
+                          disabled={isSubmitting}
+                          title={resident.is_owner ? t("residents.owner.unset") : t("residents.owner.set")}
+                        >
+                          {resident.is_owner ? <IconCrownOff className="h-4 w-4" /> : <IconCrown className="h-4 w-4" />}
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"
@@ -221,7 +240,7 @@ export function ResidentTable({
                       >
                         <EditIcon />
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => handleDelete(resident)} disabled={isSubmitting}>
+                      <Button size="sm" variant="ghost" onClick={() => setPending({ resident, mode: "remove" })} disabled={isSubmitting}>
                         <DeleteIcon />
                       </Button>
                     </>
@@ -240,6 +259,25 @@ export function ResidentTable({
         startIndex={startIndex}
         endIndex={endIndex}
         onPageChange={setCurrentPage}
+      />
+
+      <ResidentConfirmDialog
+        resident={pending?.resident ?? null}
+        mode={pending?.mode ?? "remove"}
+        previousOwnerName={pending ? ownerOfUnit(pending.resident.unit_id)?.full_name : null}
+        onClose={() => setPending(null)}
+        onConfirm={(resident) => {
+          switch (pending?.mode) {
+            case "deactivate":
+              return onSetActive(resident.id, false);
+            case "transfer":
+              return onSetOwner(resident, true);
+            case "unsetOwner":
+              return onSetOwner(resident, false);
+            default:
+              return onDelete(resident.id);
+          }
+        }}
       />
     </div>
   );

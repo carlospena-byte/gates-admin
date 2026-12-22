@@ -8,23 +8,21 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/useI18n";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog-sheet";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/LoadingStates";
 import { DeleteIcon } from "@/components/icons";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { formatCurrency } from "@/lib/utils";
 import { billingService } from "@/services";
 import type { ChargePayment, Installment, PaymentMethod } from "@/types/billing.types";
 import { DatePicker } from "@/components/ui/date-picker";
+import { DepositAccountSelect } from "@/components/finance/DepositAccountSelect";
+import { todayIn } from "@/lib/timezones";
+import type { FinAccount } from "@/types/finance.types";
 
 const METHODS: PaymentMethod[] = ["cash", "transfer", "check", "other"];
-
-function today(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
 
 interface PaymentDialogProps {
   installment: Installment | null;
@@ -32,7 +30,18 @@ interface PaymentDialogProps {
   canManage: boolean;
   isSubmitting: boolean;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (fields: { amount: number; paidOn: string; method: PaymentMethod; reference: string }) => Promise<boolean>;
+  onSubmit: (fields: {
+    amount: number;
+    paidOn: string;
+    method: PaymentMethod;
+    reference: string;
+    accountId: string | null;
+  }) => Promise<boolean>;
+  /** Finance accounts a payment can be deposited into; empty while finance is off. */
+  accounts: FinAccount[];
+  defaultAccountId: string | null;
+  /** Residential timezone: the default payment date is "today" there. */
+  timezone: string;
   onDeletePayment: (paymentId: string) => Promise<boolean>;
 }
 
@@ -43,14 +52,18 @@ export function PaymentDialog({
   isSubmitting,
   onOpenChange,
   onSubmit,
+  accounts,
+  defaultAccountId,
+  timezone,
   onDeletePayment,
 }: PaymentDialogProps) {
   const { t } = useI18n();
   const [payments, setPayments] = useState<ChargePayment[]>([]);
   const [amount, setAmount] = useState("");
-  const [paidOn, setPaidOn] = useState(today);
+  const [paidOn, setPaidOn] = useState(() => todayIn(timezone));
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [reference, setReference] = useState("");
+  const [accountId, setAccountId] = useState("");
 
   const installmentId = installment?.id;
   const balance = installment?.balance ?? 0;
@@ -70,22 +83,23 @@ export function PaymentDialog({
 
   useEffect(() => {
     if (!installmentId) return;
-    setPaidOn(today());
+    setPaidOn(todayIn(timezone));
     setMethod("cash");
     setReference("");
-  }, [installmentId]);
+    setAccountId(accounts.find((a) => a.id === defaultAccountId)?.id ?? accounts[0]?.id ?? "");
+  }, [installmentId, accounts, defaultAccountId, timezone]);
 
   const amountNumber = Number(amount);
   const canSubmit = canManage && amount.trim() !== "" && amountNumber > 0 && paidOn !== "";
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
-    const ok = await onSubmit({ amount: amountNumber, paidOn, method, reference: reference.trim() });
+    const ok = await onSubmit({ amount: amountNumber, paidOn, method, reference: reference.trim(), accountId: accountId || null });
     if (ok) setReference("");
   };
 
   const handleDelete = (payment: ChargePayment) => {
-    confirmDeleteToast(`${formatCurrency(payment.amount)} · ${payment.paid_on}`, async () => {
+    confirmDelete(`${formatCurrency(payment.amount)} · ${payment.paid_on}`, async () => {
       await onDeletePayment(payment.id);
     });
   };
@@ -183,6 +197,7 @@ export function PaymentDialog({
                     onChange={(e) => setReference(e.target.value)}
                     disabled={isSubmitting}
                   />
+                  <DepositAccountSelect accounts={accounts} value={accountId} onChange={setAccountId} disabled={isSubmitting} />
                 </div>
                 <p className="text-xs text-muted-foreground">{t("billing.payment.partialHelp")}</p>
                 <Button onClick={handleSubmit} disabled={!canSubmit || isSubmitting} className="w-full">

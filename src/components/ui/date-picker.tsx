@@ -180,7 +180,7 @@ export function DatePicker(props: DatePickerProps) {
               "flex h-16 w-full items-center justify-between gap-3 rounded-lg border bg-gates-surface px-4 py-3 text-left ring-offset-background",
               "focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               "data-[state=open]:border-ring data-[state=open]:ring-2 data-[state=open]:ring-ring data-[state=open]:ring-offset-2",
-              "disabled:cursor-not-allowed disabled:opacity-45 disabled:bg-muted",
+              "disabled:cursor-not-allowed disabled:opacity-75 disabled:bg-muted",
               error ? "border-destructive" : "border-input",
             )}
           >

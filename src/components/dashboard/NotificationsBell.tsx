@@ -12,10 +12,11 @@ import { cn } from "@/lib/utils";
 import { canManageResidential } from "@/state/useAccess";
 import type { ResidentialRole } from "@/types/database.types";
 
-const ITEMS: { key: "payments" | "incidents" | "reservations"; labelKey: MessageKey; route: RouteType }[] = [
+const ITEMS: { key: "payments" | "incidents" | "reservations" | "approvals"; labelKey: MessageKey; route: RouteType }[] = [
   { key: "payments", labelKey: "inbox.bell.payments", route: "billing" },
   { key: "incidents", labelKey: "inbox.bell.incidents", route: "incidents" },
   { key: "reservations", labelKey: "inbox.bell.reservations", route: "reservations" },
+  { key: "approvals", labelKey: "inbox.bell.approvals", route: "financeApprovals" },
 ];
 
 const RECENT = 5;
@@ -31,12 +32,17 @@ export function NotificationsBell({ residentialId, role }: { residentialId: stri
   const { counts } = usePendingCounts(residentialId);
   const { alerts, unreadCount, setRead } = useAdminAlerts(residentialId, canSeeNotifications);
 
-  const queueTotal = counts ? counts.payments + counts.incidents + counts.reservations : 0;
+  // Only the board and the owner decide, so only they get the approvals queue.
+  const decides = role === "board" || role === "owner";
+  const approvals = decides ? (counts?.approvals ?? 0) : 0;
+  const queueTotal = counts ? counts.payments + counts.incidents + counts.reservations + approvals : 0;
   const total = queueTotal + (canSeeNotifications ? unreadCount : 0);
   // Only what still needs action; resolved ones stay in the inbox page.
   const recent = alerts.filter((a) => !a.archived_at && !a.resolved_at).slice(0, RECENT);
   const unreadIds = alerts.filter((a) => !a.read_at && !a.archived_at).map((a) => a.id);
-  const queues = ITEMS.filter((item) => (counts?.[item.key] ?? 0) > 0);
+  const queues = ITEMS.filter(
+    (item) => (item.key !== "approvals" || decides) && (counts?.[item.key] ?? 0) > 0,
+  );
 
   const go = (action: () => void) => {
     setOpen(false);

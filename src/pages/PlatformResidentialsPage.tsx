@@ -115,7 +115,9 @@ export function PlatformResidentialsPage() {
                             {r.profiles?.email ?? "—"}
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground">
-                            {formatCurrency(effectivePricePerUnit(r.price_per_unit_override))}
+                            {r.is_billable === false
+                              ? t("platformAdmin.residentials.billable.off")
+                              : formatCurrency(effectivePricePerUnit(r.price_per_unit_override))}
                           </TableCell>
                           <TableCell>
                             <Switch

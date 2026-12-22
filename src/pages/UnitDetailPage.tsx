@@ -35,7 +35,7 @@ import { UnitRentalsPanel } from "@/components/units/UnitRentalsPanel";
 import { UnitChargesPanel } from "@/components/units/UnitChargesPanel";
 import { LocationCombobox } from "@/components/units/LocationCombobox";
 import { UnitAddonsSection } from "@/components/units/UnitAddonsSection";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { getLocationChain } from "@/lib/locationHierarchy";
 import { cn } from "@/lib/utils";
 import { authService } from "@/services";
@@ -178,7 +178,7 @@ export function UnitDetailPage({
 
   const handleDelete = () => {
     if (!unit) return;
-    confirmDeleteToast(unit.name, async () => {
+    confirmDelete(unit.name, async () => {
       const ok = await deleteUnit(unitId);
       if (ok) navigateTo("units");
     });
@@ -309,56 +309,60 @@ export function UnitDetailPage({
           </div>
 
           <Card>
-            <CardContent className="space-y-8 pt-6">
+            <CardContent className="space-y-8 p-6 sm:p-8">
               <section id="general" className="scroll-mt-28 space-y-4">
-                <div>
-                  <p className="text-sm font-medium">{t("units.detail.sections.general")}</p>
-                  <p className="text-xs text-muted-foreground">{t("units.detail.general.description")}</p>
+                <div className="space-y-1">
+                  <h2 className="text-lg font-semibold leading-tight tracking-tight">
+                    {t("units.detail.sections.general")}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">{t("units.detail.general.description")}</p>
                 </div>
 
-                <Input
-                  label={t("units.detail.fields.name")}
-                  value={draft.name}
-                  onChange={(e) => setName(e.target.value)}
-                  disabled={isSubmitting || !canManage}
-                />
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Input
+                    label={t("units.detail.fields.name")}
+                    value={draft.name}
+                    onChange={(e) => setName(e.target.value)}
+                    disabled={isSubmitting || !canManage}
+                  />
 
-                <Select
-                  value={draft.unitTypeId || "none"}
-                  onValueChange={(value) => setUnitTypeId(value === "none" ? "" : value)}
-                  disabled={isSubmitting || !canManage}
-                >
-                  <SelectTrigger label={t("units.detail.fields.type")}>
-                    <SelectValue placeholder={t("units.detail.fields.typePlaceholder")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">{t("common.none")}</SelectItem>
-                    {unitTypes.map((type) => (
-                      <SelectItem key={type.id} value={type.id}>
-                        {type.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <Select
+                    value={draft.unitTypeId || "none"}
+                    onValueChange={(value) => setUnitTypeId(value === "none" ? "" : value)}
+                    disabled={isSubmitting || !canManage}
+                  >
+                    <SelectTrigger label={t("units.detail.fields.type")}>
+                      <SelectValue placeholder={t("units.detail.fields.typePlaceholder")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t("common.none")}</SelectItem>
+                      {unitTypes.map((type) => (
+                        <SelectItem key={type.id} value={type.id}>
+                          {type.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
 
-                <LocationCombobox
-                  locations={locations}
-                  locationTypes={locationTypes}
-                  value={draft.locationId}
-                  onChange={setLocationId}
-                  disabled={isSubmitting || !canManage}
-                />
+                  <LocationCombobox
+                    locations={locations}
+                    locationTypes={locationTypes}
+                    value={draft.locationId}
+                    onChange={setLocationId}
+                    disabled={isSubmitting || !canManage}
+                  />
 
-                <Input
-                  label={t("units.detail.fields.price")}
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={draft.price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  placeholder={t("units.detail.fields.pricePlaceholder")}
-                  disabled={isSubmitting || !canManage}
-                />
+                  <Input
+                    label={t("units.detail.fields.price")}
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={draft.price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    placeholder={t("units.detail.fields.pricePlaceholder")}
+                    disabled={isSubmitting || !canManage}
+                  />
+                </div>
               </section>
 
               <div className="border-t" />

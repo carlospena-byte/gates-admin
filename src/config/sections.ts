@@ -9,6 +9,7 @@ import {
   IconAlertTriangle,
   IconBuildings,
   IconCash,
+  IconWallet,
   IconHome,
   IconSpeakerphone,
   IconUserCheck,
@@ -19,14 +20,14 @@ import type { MessageKey } from "@/i18n/messages";
 import { isRouteAllowedForRole, type RouteType } from "@/config/routes";
 import type { ResidentialRole } from "@/types/database.types";
 
-export type SectionId = "home" | "community" | "access" | "billing" | "operations" | "communications";
+export type SectionId = "home" | "community" | "access" | "billing" | "finance" | "operations" | "communications";
 
 export interface NavSection {
   id: SectionId;
   labelKey: MessageKey;
   icon: ComponentType<IconProps>;
   /** Tab pages of the section, in display order. The first allowed one is the sidebar link target. */
-  routes: { route: RouteType; labelKey: MessageKey }[];
+  routes: { route: RouteType; labelKey: MessageKey; alsoActiveOn?: RouteType[] }[];
   /** Extra routes (detail pages) that keep the section highlighted. */
   alsoActiveOn?: RouteType[];
 }
@@ -60,6 +61,19 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: IconCash,
     routes: [{ route: "billing", labelKey: "appSidebar.nav.billing" }],
     alsoActiveOn: ["chargeDetail"],
+  },
+  {
+    id: "finance",
+    labelKey: "appSidebar.section.finance",
+    icon: IconWallet,
+    routes: [
+      { route: "finance", labelKey: "appSidebar.nav.financeAccounts" },
+      { route: "financeSpending", labelKey: "appSidebar.nav.financeSpending", alsoActiveOn: ["financeApprovals"] },
+      { route: "financeReports", labelKey: "appSidebar.nav.financeReports" },
+      { route: "financeControl", labelKey: "appSidebar.nav.financeControl" },
+      { route: "financeCatalogs", labelKey: "appSidebar.nav.financeCatalogs" },
+    ],
+    alsoActiveOn: ["financeApprovals"],
   },
   {
     id: "operations",

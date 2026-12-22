@@ -8,7 +8,7 @@ import { Spinner } from "@/components/LoadingStates";
 import { Pagination } from "@/components/Pagination";
 import { SortableTableHead } from "@/components/SortableTableHead";
 import { usePaginatedSortedData } from "@/hooks/usePaginatedSortedData";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { navigateToChargeDetail } from "@/config/routes";
 import { EditIcon, DeleteIcon } from "@/components/icons";
 import { formatCurrency } from "@/lib/utils";
@@ -50,7 +50,7 @@ export function ChargeTable({ charges, unitCounts, isLoading, isSubmitting, onDe
   }, [charges]);
 
   const handleDelete = (id: string, name: string) => {
-    confirmDeleteToast(name, async () => {
+    confirmDelete(name, async () => {
       await onDelete(id);
     });
   };

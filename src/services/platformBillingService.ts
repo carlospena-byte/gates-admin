@@ -59,6 +59,18 @@ function markPaid(
   });
 }
 
+/** Adjusts the amount of a pending invoice (e.g. a discount for paying several months upfront). */
+function updateInvoiceAmount(invoiceId: string, amount: number, notes?: string): Promise<ApiResult<void>> {
+  return wrapResult("Failed to update invoice amount", async () => {
+    const { error } = await db().rpc("update_residential_invoice_amount", {
+      _invoice_id: invoiceId,
+      _amount: amount,
+      _notes: notes ?? null,
+    });
+    if (error) throw error;
+  });
+}
+
 function reopen(invoiceId: string): Promise<ApiResult<void>> {
   return wrapResult("Failed to reopen invoice", async () => {
     const { error } = await db().rpc("reopen_residential_invoice", { _invoice_id: invoiceId });
@@ -91,4 +103,4 @@ function generateInvoiceNow(residentialId: string): Promise<ApiResult<string>> {
   });
 }
 
-export const platformBillingService = { refresh, listInvoices, listUpcoming, generateInvoiceNow, markPaid, reopen, voidInvoice, reactivate };
+export const platformBillingService = { refresh, listInvoices, listUpcoming, generateInvoiceNow, updateInvoiceAmount, markPaid, reopen, voidInvoice, reactivate };

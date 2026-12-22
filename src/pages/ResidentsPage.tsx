@@ -39,7 +39,8 @@ export function ResidentsPage({ residentialId, role }: { residentialId: string; 
     createResidentAndInvite,
     deleteResident,
     updateResident,
-    toggleActive,
+    setResidentActive,
+    setOwner,
     inviteResident,
   } = useResidentsManagerData(residentialId);
 
@@ -69,7 +70,8 @@ export function ResidentsPage({ residentialId, role }: { residentialId: string; 
                 isLoading={isLoading}
                 isSubmitting={isSubmitting}
                 canManage={canManage}
-                onToggleActive={toggleActive}
+                onSetActive={setResidentActive}
+                onSetOwner={setOwner}
                 onDelete={deleteResident}
                 onInvite={inviteResident}
                 onEdit={(resident) => { setEditing(resident); setSheetOpen(true); }}

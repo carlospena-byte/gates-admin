@@ -12,7 +12,7 @@ import {
   sortLocationTypesByLevel,
   typeRequiresParent,
 } from "@/lib/locationHierarchy";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { EditIcon, DeleteIcon } from "@/components/icons";
 import { useI18n } from "@/i18n/useI18n";
 import type { Location, LocationTypeDefinition, UpdateLocationDto } from "@/types/unit-wizard.types";
@@ -122,7 +122,7 @@ export function LocationTable({
   };
 
   const handleDelete = (id: string, name: string) => {
-    confirmDeleteToast(name, async () => {
+    confirmDelete(name, async () => {
       await onDelete(id);
     });
   };

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Spinner } from "@/components/LoadingStates";
 import { DeleteIcon } from "@/components/icons";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/i18n/useI18n";
 import type {
@@ -83,7 +83,7 @@ export function IncidentBoard({
   };
 
   const handleDelete = (incident: IncidentWithRelations) =>
-    confirmDeleteToast(incident.title, async () => {
+    confirmDelete(incident.title, async () => {
       await onDelete(incident.id);
     });
 

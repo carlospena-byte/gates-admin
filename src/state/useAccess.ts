@@ -14,6 +14,21 @@ export function canManageResidential(role: ResidentialRole): boolean {
   return role === "owner" || role === "admin";
 }
 
+/** Who operates Finance (records, voids, closes). */
+export function canManageFinance(role: ResidentialRole): boolean {
+  return role === "owner" || role === "admin" || role === "treasurer";
+}
+
+/** Who may see Finance: the managers plus the board (read and approve). */
+export function canViewFinance(role: ResidentialRole): boolean {
+  return canManageFinance(role) || role === "board";
+}
+
+/** Roles that only work inside Finance. */
+export function isFinanceOnlyRole(role: ResidentialRole): boolean {
+  return role === "treasurer" || role === "board";
+}
+
 /** Owner/admin/member can book amenities for themselves — security has no unit and cannot reserve. */
 export function canCreateReservation(role: ResidentialRole): boolean {
   return role !== "security";
@@ -98,7 +113,7 @@ export function useAccess({
         .select("residential_id, role")
         .eq("user_id", userId)
         .eq("is_active", true)
-        .in("role", ["owner", "admin", "security", "member"])
+        .in("role", ["owner", "admin", "security", "member", "treasurer", "board"])
         .order("created_at", { ascending: true })
         .limit(1)
         .maybeSingle();

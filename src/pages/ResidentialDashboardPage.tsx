@@ -13,6 +13,7 @@ import { canManageResidential } from "@/state/useAccess";
 import { navigateTo } from "@/config/routes";
 import { OperationalMetricsRow } from "@/components/dashboard/OperationalMetricsRow";
 import { RecentActivityCard } from "@/components/dashboard/RecentActivityCard";
+import { FinanceOverviewCards } from "@/components/dashboard/FinanceOverviewCards";
 import { TodayInbox } from "@/components/dashboard/TodayInbox";
 import { requestCreate } from "@/lib/createIntent";
 import { useI18n } from "@/i18n/useI18n";
@@ -62,6 +63,8 @@ export function ResidentialDashboardPage({
           </div>
 
           <OperationalMetricsRow metrics={metrics ?? null} />
+
+          <FinanceOverviewCards residentialId={residentialId} enabled={isQueryEnabled && canManage} />
 
           <TodayInbox residentialId={residentialId} role={role} currentUserId={session?.user?.id} />
 

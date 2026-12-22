@@ -145,3 +145,20 @@
     max-width: 96rem;
   }
 }
+
+/* Finance report: "Print" / "Save as PDF" shows only the report, full width. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #finance-report-print,
+  #finance-report-print * {
+    visibility: visible;
+  }
+  #finance-report-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+}

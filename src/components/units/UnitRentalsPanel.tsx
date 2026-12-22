@@ -20,7 +20,7 @@ import { AddRentalSheet, type NewRentalFields } from "@/components/units/AddRent
 import { RentalDetailSheet } from "@/components/units/RentalDetailSheet";
 import { RentalHistorySheet } from "@/components/units/RentalHistorySheet";
 import { SectionEmptyState } from "@/components/units/SectionEmptyState";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { ACTIVE_RENTAL_STATUSES, RENTAL_STATUS_VARIANT, RENTAL_TYPE_LABEL, getInitials } from "@/lib/rentalDisplay";
 import { formatCurrency } from "@/lib/utils";
 import { unitRentalService } from "@/services";
@@ -96,7 +96,7 @@ export function UnitRentalsPanel({
   };
 
   const handleDelete = (id: string, tenantName: string) => {
-    confirmDeleteToast(tenantName, async () => {
+    confirmDelete(tenantName, async () => {
       const result = await unitRentalService.delete(id);
       if (!result.success) {
         toast.error(result.error.message);

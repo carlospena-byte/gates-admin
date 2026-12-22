@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/LoadingStates";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { appSettingsService, type AppPlatform } from "@/services";
 import { parseVersion } from "@/services/appSettingsService";
 import type { AppVersion } from "@/types/database.types";
@@ -130,7 +130,7 @@ function PlatformVersions({ platform }: { platform: AppPlatform }) {
   };
 
   const handleDelete = (row: AppVersion) => {
-    confirmDeleteToast(row.version, async () => {
+    confirmDelete(row.version, async () => {
       const result = await appSettingsService.deleteVersion(row.id);
       if (!result.success) {
         toast.error(result.error.message);

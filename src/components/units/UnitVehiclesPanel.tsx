@@ -12,7 +12,7 @@ import { Spinner } from "@/components/LoadingStates";
 import { DeleteIcon, PlusIcon } from "@/components/icons";
 import { AddVehicleSheet, type NewVehicleFields } from "@/components/units/AddVehicleSheet";
 import { SectionEmptyState } from "@/components/units/SectionEmptyState";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { useI18n } from "@/i18n/useI18n";
 import { vehicleService } from "@/services";
 import type { Vehicle } from "@/types/visitor.types";
@@ -71,7 +71,7 @@ export function UnitVehiclesPanel({
   };
 
   const handleDelete = (id: string, plate: string) => {
-    confirmDeleteToast(plate, async () => {
+    confirmDelete(plate, async () => {
       const result = await vehicleService.delete(id);
       if (!result.success) {
         toast.error(result.error.message);

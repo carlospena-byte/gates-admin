@@ -4,6 +4,7 @@
  * Centralized routing configuration for the Vecinoo Admin application.
  */
 
+import { canViewFinance, isFinanceOnlyRole } from "@/state/useAccess";
 import type { ResidentialRole } from "@/types/database.types";
 
 // ============================================================================
@@ -36,6 +37,12 @@ export type RouteType =
   | "reservations"
   | "amenities"
   | "billing"
+  | "finance"
+  | "financeSpending"
+  | "financeApprovals"
+  | "financeReports"
+  | "financeControl"
+  | "financeCatalogs"
   | "notifications"
   | "settingsUnitTypes"
   | "settingsLocationTypes"
@@ -221,6 +228,42 @@ export const ROUTES: Record<RouteType, RouteConfig> = {
   billing: {
     id: "billing",
     hash: "#billing",
+    requiresAuth: true,
+    requiresResidentialAccess: true,
+  },
+  finance: {
+    id: "finance",
+    hash: "#finance",
+    requiresAuth: true,
+    requiresResidentialAccess: true,
+  },
+  financeSpending: {
+    id: "financeSpending",
+    hash: "#finance/expenses",
+    requiresAuth: true,
+    requiresResidentialAccess: true,
+  },
+  financeApprovals: {
+    id: "financeApprovals",
+    hash: "#finance/approvals",
+    requiresAuth: true,
+    requiresResidentialAccess: true,
+  },
+  financeReports: {
+    id: "financeReports",
+    hash: "#finance/reports",
+    requiresAuth: true,
+    requiresResidentialAccess: true,
+  },
+  financeControl: {
+    id: "financeControl",
+    hash: "#finance/control",
+    requiresAuth: true,
+    requiresResidentialAccess: true,
+  },
+  financeCatalogs: {
+    id: "financeCatalogs",
+    hash: "#finance/catalogs",
     requiresAuth: true,
     requiresResidentialAccess: true,
   },
@@ -508,12 +551,30 @@ export function isPlatformRoute(route: RouteType): boolean {
 /** Routes the "security" role is allowed to access. Every other residential role can access every route. */
 const SECURITY_ROLE_ROUTES: RouteType[] = ["visitors", "reservations", "incidents", "announcements"];
 
+/** Routes of the Finance area: owner/admin/treasurer, plus the board (read and approve). */
+export const FINANCE_ROUTES: RouteType[] = [
+  "finance",
+  "financeSpending",
+  "financeApprovals",
+  "financeReports",
+  "financeControl",
+  "financeCatalogs",
+];
+
 /**
  * Check if a route is allowed for a given residential role.
  */
 export function isRouteAllowedForRole(route: RouteType, role: ResidentialRole): boolean {
   if (role === "security") {
     return SECURITY_ROLE_ROUTES.includes(route);
+  }
+  // Treasurer and board only work inside Finance.
+  if (isFinanceOnlyRole(role)) {
+    return FINANCE_ROUTES.includes(route);
+  }
+  // Finance exposes the community's money (RLS is admin-only too).
+  if (FINANCE_ROUTES.includes(route)) {
+    return canViewFinance(role);
   }
   return true;
 }
@@ -524,6 +585,12 @@ export function isRouteAllowedForRole(route: RouteType, role: ResidentialRole): 
 export function getDefaultRouteForRole(role: ResidentialRole): RouteType {
   if (role === "security") {
     return "visitors";
+  }
+  if (role === "board") {
+    return "financeApprovals";
+  }
+  if (isFinanceOnlyRole(role)) {
+    return "finance";
   }
   return "residential";
 }

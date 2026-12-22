@@ -22,6 +22,8 @@ export interface CreateResidentialParams {
   priceNote?: string;
   /** ISO country code (e.g. "SV"); decides which payment accounts the residential sees. */
   countryCode?: string;
+  /** IANA timezone (e.g. "America/El_Salvador"); what "today" means for every user of the residential. */
+  timezone?: string;
   /** Last day of the free trial (yyyy-mm-dd); omit for one month from today. */
   trialEndsAt?: string;
   ownerEmail: string;

@@ -11,7 +11,7 @@ import { Spinner } from "@/components/LoadingStates";
 import { Pagination } from "@/components/Pagination";
 import { SortableTableHead } from "@/components/SortableTableHead";
 import { DeleteIcon } from "@/components/icons";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { usePaginatedSortedData } from "@/hooks/usePaginatedSortedData";
 import { useI18n } from "@/i18n/useI18n";
 import type { BulletinWithAttachments } from "@/types/bulletin.types";
@@ -137,7 +137,7 @@ export function BulletinTable({
                           variant="ghost"
                           aria-label={t("common.delete")}
                           disabled={isSubmitting}
-                          onClick={() => confirmDeleteToast(bulletin.title, () => void onDelete(bulletin))}
+                          onClick={() => confirmDelete(bulletin.title, () => void onDelete(bulletin))}
                         >
                           <DeleteIcon />
                         </Button>

@@ -8,6 +8,7 @@
 import { requireSupabase } from "@/lib/supabaseClient";
 import { unwrap, wrapResult, type ApiResult } from "./apiResult";
 import { createCrudService } from "./createCrudService";
+import { DEFAULT_TIMEZONE } from "@/lib/timezones";
 import type { Charge, CreateChargeDto, LateFeeRecurrence, UpdateChargeDto } from "@/types/unit-wizard.types";
 import type { RangeGenerationResponse } from "@/types/billing.types";
 
@@ -90,6 +91,16 @@ function setLateFeeRecurrence(residentialId: string, value: LateFeeRecurrence): 
   );
 }
 
+/** The residential's IANA timezone (set when it is created): decides what "today" is for everyone. */
+function getTimezone(residentialId: string): Promise<ApiResult<string>> {
+  return wrapResult("Failed to load residential timezone", async () => {
+    const row = await unwrap<{ timezone: string } | null>(
+      requireSupabase().from("residentials").select("timezone").eq("id", residentialId).maybeSingle(),
+    );
+    return row?.timezone ?? DEFAULT_TIMEZONE;
+  });
+}
+
 export const chargeService = {
   ...base,
   unitCounts,
@@ -97,4 +108,5 @@ export const chargeService = {
   generateInstallmentsRange,
   getLateFeeRecurrence,
   setLateFeeRecurrence,
+  getTimezone,
 };

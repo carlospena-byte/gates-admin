@@ -61,6 +61,25 @@ function removeResident(id: string): Promise<ApiResult<boolean>> {
   );
 }
 
+// Deactivates (access revoked + mobile session closed, data kept) or
+// reactivates (access restored if they had it) a resident. Returns whether
+// real access changed. See set_unit_resident_active() in
+// supabase/migrations/20270104000000_deactivate_resident.sql.
+function setResidentActive(id: string, active: boolean): Promise<ApiResult<boolean>> {
+  return wrapResult("Failed to update resident", () =>
+    unwrap<boolean>(requireSupabase().rpc("set_unit_resident_active", { _id: id, _active: active })),
+  );
+}
+
+// Marks (or unmarks) the unit's owner: one resident per unit, the only one
+// with voice and vote. Marking a new owner transfers the role. See
+// set_unit_owner() in supabase/migrations/20270105000000_unit_owner.sql.
+function setOwner(id: string, isOwner: boolean): Promise<ApiResult<void>> {
+  return wrapResult("Failed to update unit owner", async () => {
+    await unwrap(requireSupabase().rpc("set_unit_owner", { _id: id, _is_owner: isOwner }));
+  });
+}
+
 export interface EditResidentFields {
   firstName: string;
   lastName: string;
@@ -95,5 +114,7 @@ export const unitResidentService = {
   listByResidentialWithStatus,
   listByUnitWithStatus,
   removeResident,
+  setOwner,
+  setResidentActive,
   updateResident,
 };

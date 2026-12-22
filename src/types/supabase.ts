@@ -1786,6 +1786,9 @@ export type Database = {
           price_per_unit_override: number | null
           deactivation_reason: string | null
           country_code: string
+          billing_interval_months: number
+          is_billable: boolean
+          timezone: string
           trial_ends_at: string
           unit_limit: number | null
         }
@@ -1805,6 +1808,9 @@ export type Database = {
           price_per_unit_override?: number | null
           deactivation_reason?: string | null
           country_code?: string
+          billing_interval_months?: number
+          is_billable?: boolean
+          timezone?: string
           trial_ends_at?: string
           unit_limit?: number | null
         }
@@ -1823,6 +1829,9 @@ export type Database = {
           price_per_unit_override?: number | null
           deactivation_reason?: string | null
           country_code?: string
+          billing_interval_months?: number
+          is_billable?: boolean
+          timezone?: string
           trial_ends_at?: string
           unit_limit?: number | null
           code?: string
@@ -2838,6 +2847,8 @@ export type Database = {
       }
       remove_unit_resident: { Args: { _id: string }; Returns: boolean }
       request_account_deletion: { Args: never; Returns: string }
+      set_unit_owner: { Args: { _id: string; _is_owner: boolean }; Returns: undefined }
+      set_unit_resident_active: { Args: { _id: string; _active: boolean }; Returns: boolean }
       update_unit_resident: {
         Args: {
           _id: string

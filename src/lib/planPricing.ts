@@ -25,3 +25,13 @@ export function computeMonthlyPrice(unitCount: number, pricePerUnitOverride?: nu
   const total = effectivePricePerUnit(pricePerUnitOverride) * unitCount;
   return pricePerUnitOverride == null ? Math.max(total, MIN_MONTHLY_PRICE) : total;
 }
+
+/** Months a single invoice may cover. Keep in sync with residentials_billing_interval_check. */
+export const BILLING_INTERVALS = [1, 2, 3, 4, 6, 12] as const;
+export type BillingInterval = (typeof BILLING_INTERVALS)[number];
+export const DEFAULT_BILLING_INTERVAL: BillingInterval = 1;
+
+/** Amount of one invoice: the monthly total times the months it covers. */
+export function computeInvoiceAmount(unitCount: number, intervalMonths: number, pricePerUnitOverride?: number | null): number {
+  return computeMonthlyPrice(unitCount, pricePerUnitOverride) * intervalMonths;
+}

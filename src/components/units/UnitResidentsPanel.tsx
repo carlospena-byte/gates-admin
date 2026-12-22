@@ -7,15 +7,16 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { IconMailForward, IconUsers } from "@tabler/icons-react";
+import { IconCrown, IconCrownOff, IconMailForward, IconUsers } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Spinner } from "@/components/LoadingStates";
 import { DeleteIcon, PlusIcon } from "@/components/icons";
 import { AddResidentSheet, type NewResidentFields } from "@/components/units/AddResidentSheet";
 import { SectionEmptyState } from "@/components/units/SectionEmptyState";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { ResidentConfirmDialog, type ResidentConfirmMode } from "@/components/residents/ResidentConfirmDialog";
 import { useI18n } from "@/i18n/useI18n";
 import { inviteOrLinkResident, unitResidentService } from "@/services";
 import { RESIDENT_STATUS_BADGE_VARIANT, residentStatusMessageKey } from "@/components/residents/residentStatus";
@@ -35,6 +36,9 @@ export function UnitResidentsPanel({
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [pending, setPending] = useState<{ resident: ResidentWithStatus; mode: ResidentConfirmMode } | null>(null);
+
+  const previousOwner = residents.find((r) => r.is_owner) ?? null;
 
   const load = async () => {
     setIsLoading(true);
@@ -107,24 +111,54 @@ export function UnitResidentsPanel({
   };
 
   // Removes the contact and — unlike a plain unit_residents delete — also
-  // revokes any real access (unit_members) or pending invitation it had.
-  // Warns first if the resident already has active access.
-  const handleDelete = (resident: ResidentWithStatus) => {
-    const description =
-      resident.status === "active" ? t("residents.remove.confirmActiveDescription") : undefined;
-    confirmDeleteToast(
-      resident.full_name,
-      async () => {
-        const result = await unitResidentService.removeResident(resident.id);
-        if (!result.success) {
-          toast.error(result.error.message);
-          return;
-        }
-        toast.success(result.data ? t("residents.remove.revokedAccess") : t("residents.remove.success"));
-        await load();
-      },
-      description,
+  // revokes any real access (unit_members), pending invitation and mobile
+  // session it had. The warning modal confirms before this runs.
+  const handleDelete = async (resident: ResidentWithStatus) => {
+    const result = await unitResidentService.removeResident(resident.id);
+    if (!result.success) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success(result.data ? t("residents.remove.revokedAccess") : t("residents.remove.success"));
+    await load();
+  };
+
+  // Marking a resident when the unit already has an owner transfers the role,
+  // and clearing it leaves the unit without one: both ask first. The very
+  // first owner is set directly.
+  const requestOwnerChange = (resident: ResidentWithStatus) => {
+    if (resident.is_owner) setPending({ resident, mode: "unsetOwner" });
+    else if (previousOwner) setPending({ resident, mode: "transfer" });
+    else void handleSetOwner(resident, true);
+  };
+
+  // One owner per unit: marking a new one transfers the role.
+  const handleSetOwner = async (resident: ResidentWithStatus, isOwner: boolean) => {
+    const result = await unitResidentService.setOwner(resident.id, isOwner);
+    if (!result.success) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success(
+      t(isOwner ? "residents.owner.setSuccess" : "residents.owner.unsetSuccess", { name: resident.full_name }),
     );
+    await load();
+  };
+
+  // Deactivate keeps the resident's data; reactivate restores their access
+  // (if they had it) without a new invitation.
+  const handleSetActive = async (resident: ResidentWithStatus, active: boolean) => {
+    const result = await unitResidentService.setResidentActive(resident.id, active);
+    if (!result.success) {
+      toast.error(result.error.message);
+      return;
+    }
+    if (active) {
+      toast.success(result.data ? t("residents.reactivate.restoredAccess") : t("residents.reactivate.success"));
+    } else {
+      toast.success(result.data ? t("residents.deactivate.revokedAccess") : t("residents.deactivate.success"));
+    }
+    await load();
   };
 
   return (
@@ -161,13 +195,14 @@ export function UnitResidentsPanel({
                     <Badge variant={RESIDENT_STATUS_BADGE_VARIANT[resident.status]}>
                       {t(residentStatusMessageKey(resident.status))}
                     </Badge>
+                    {resident.is_owner && <Badge variant="secondary">{t("residents.owner.badge")}</Badge>}
                   </div>
                   <p className="truncate text-xs text-muted-foreground">{resident.email}</p>
                   {resident.phone && <p className="truncate text-xs text-muted-foreground">{resident.phone}</p>}
                 </div>
                 {canManage && (
                   <div className="flex shrink-0 items-center">
-                    {resident.status !== "active" && (
+                    {resident.status !== "active" && resident.status !== "inactive" && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -182,7 +217,30 @@ export function UnitResidentsPanel({
                         <IconMailForward className="h-4 w-4" />
                       </Button>
                     )}
-                    <Button size="sm" variant="ghost" onClick={() => handleDelete(resident)} disabled={isSubmitting}>
+                    {resident.is_active && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => requestOwnerChange(resident)}
+                        disabled={isSubmitting}
+                        title={resident.is_owner ? t("residents.owner.unset") : t("residents.owner.set")}
+                      >
+                        {resident.is_owner ? <IconCrownOff className="h-4 w-4" /> : <IconCrown className="h-4 w-4" />}
+                      </Button>
+                    )}
+                    <Switch
+                      className="mx-2"
+                      checked={resident.is_active}
+                      onCheckedChange={(checked) =>
+                        checked ? void handleSetActive(resident, true) : setPending({ resident, mode: "deactivate" })
+                      }
+                      disabled={isSubmitting}
+                      aria-label={t("residents.table.setActiveAriaLabel", {
+                        name: resident.full_name,
+                        status: resident.is_active ? t("common.inactive") : t("common.active"),
+                      })}
+                    />
+                    <Button size="sm" variant="ghost" onClick={() => setPending({ resident, mode: "remove" })} disabled={isSubmitting}>
                       <DeleteIcon />
                     </Button>
                   </div>
@@ -193,6 +251,24 @@ export function UnitResidentsPanel({
         )}
       </CardContent>
 
+      <ResidentConfirmDialog
+        resident={pending?.resident ?? null}
+        mode={pending?.mode ?? "remove"}
+        previousOwnerName={previousOwner?.full_name}
+        onClose={() => setPending(null)}
+        onConfirm={(resident) => {
+          switch (pending?.mode) {
+            case "deactivate":
+              return handleSetActive(resident, false);
+            case "transfer":
+              return handleSetOwner(resident, true);
+            case "unsetOwner":
+              return handleSetOwner(resident, false);
+            default:
+              return handleDelete(resident);
+          }
+        }}
+      />
       <AddResidentSheet open={sheetOpen} onOpenChange={setSheetOpen} isSubmitting={isSubmitting} onCreate={handleAdd} />
     </Card>
   );

@@ -6,7 +6,7 @@ import { Spinner } from "@/components/LoadingStates";
 import { Pagination } from "@/components/Pagination";
 import { SortableTableHead } from "@/components/SortableTableHead";
 import { usePaginatedSortedData } from "@/hooks/usePaginatedSortedData";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { getLocationFullPath } from "@/lib/locationHierarchy";
 import { formatCurrency } from "@/lib/utils";
 import { AddonItemEditSheet } from "@/components/addons/AddonItemEditSheet";
@@ -62,7 +62,7 @@ export function AddonItemTable({
   const [editingItem, setEditingItem] = useState<AddonItem | null>(null);
 
   const handleDelete = (id: string, name: string) => {
-    confirmDeleteToast(name, async () => {
+    confirmDelete(name, async () => {
       await onDelete(id);
     });
   };

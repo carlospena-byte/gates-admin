@@ -19,7 +19,7 @@ import { Spinner } from "@/components/LoadingStates";
 import { Pagination } from "@/components/Pagination";
 import { PlusIcon, DeleteIcon, EditIcon } from "@/components/icons";
 import { IconCheck, IconX } from "@tabler/icons-react";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { ProviderLogoUpload } from "@/components/providers/ProviderLogoUpload";
 import { usePaginatedSortedData } from "@/hooks/usePaginatedSortedData";
 import { useI18n } from "@/i18n/useI18n";
@@ -124,7 +124,7 @@ export function ProviderCatalogEditor({
   };
 
   const handleDelete = (id: string, providerName: string) => {
-    confirmDeleteToast(providerName, async () => {
+    confirmDelete(providerName, async () => {
       await deleteProvider(id);
     });
   };

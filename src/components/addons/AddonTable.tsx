@@ -7,7 +7,7 @@ import { Spinner } from "@/components/LoadingStates";
 import { Pagination } from "@/components/Pagination";
 import { SortableTableHead } from "@/components/SortableTableHead";
 import { usePaginatedSortedData } from "@/hooks/usePaginatedSortedData";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { navigateToAddonDetail } from "@/config/routes";
 import { EditIcon, DeleteIcon } from "@/components/icons";
 import { useI18n } from "@/i18n/useI18n";
@@ -53,7 +53,7 @@ export function AddonTable({ addons, isLoading, isSubmitting, onDelete, onToggle
   }, [addons]);
 
   const handleDelete = (id: string, name: string) => {
-    confirmDeleteToast(name, async () => {
+    confirmDelete(name, async () => {
       await onDelete(id);
     });
   };

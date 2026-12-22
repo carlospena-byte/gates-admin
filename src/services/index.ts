@@ -54,4 +54,4 @@ export { platformBillingService } from "./platformBillingService";
 export { platformPaymentInfoService } from "./platformPaymentInfoService";
 export { suspensionService } from "./suspensionService";
 export { platformResidentialService, RESIDENTIAL_CODE_RE } from "./platformResidentialService";
-export type { CreateResidentialParams, PriceHistoryEntry } from "./platformResidentialService";
+export type { CreateResidentialParams, DeleteResidentialResult, PriceHistoryEntry } from "./platformResidentialService";

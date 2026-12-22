@@ -110,8 +110,29 @@ async function reactivateWithBilling(residentialId: string, firstCharge: string)
   });
 }
 
+export interface DeleteResidentialResult {
+  name: string;
+  /** Members that also belong to another residential: their accounts were kept. */
+  keptUsers: number;
+  /** Accounts that only belonged to this residential: removed. */
+  accountsRemoved: number;
+  filesRemoved: number;
+  warnings: string[];
+}
+
+/**
+ * Permanently deletes a residential and all of its data. `confirmName` must match the residential's name.
+ * Users who also belong to another residential (and platform admins) are never affected.
+ */
+async function deleteResidential(residentialId: string, confirmName: string): Promise<ApiResult<DeleteResidentialResult>> {
+  return wrapResult("Failed to delete residential", () =>
+    invokeFunction<DeleteResidentialResult>("delete-residential", { residentialId, confirmName }),
+  );
+}
+
 export const platformResidentialService = {
   create: createResidential,
+  delete: deleteResidential,
   updateOwnerEmail,
   listPriceHistory,
   deactivate,

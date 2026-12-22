@@ -4,6 +4,7 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ResidentialActivationDialog } from "@/components/admin/ResidentialActivationDialog";
+import { ResidentialDeleteDialog } from "@/components/admin/ResidentialDeleteDialog";
 import { ResidentialFormSheet } from "@/components/admin/ResidentialFormSheet";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -26,6 +27,7 @@ export function PlatformResidentialsPage() {
   const [error, setError] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
   const [activationTarget, setActivationTarget] = useState<ResidentialWithOwner | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ResidentialWithOwner | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -104,7 +106,7 @@ export function PlatformResidentialsPage() {
                         <TableHead>{t("common.owner")}</TableHead>
                         <TableHead>{t("platformAdmin.residentials.pricePerUnit")}</TableHead>
                         <TableHead className="w-[110px]">{t("common.active")}</TableHead>
-                        <TableHead className="w-[120px] text-right">{t("dashboard.platform.open")}</TableHead>
+                        <TableHead className="w-[200px] text-right">{t("dashboard.platform.open")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -131,13 +133,18 @@ export function PlatformResidentialsPage() {
                             />
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => navigateToPlatformResidentialDetail(r.id)}
-                            >
-                              {t("dashboard.platform.open")}
-                            </Button>
+                            <div className="flex justify-end gap-2">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => navigateToPlatformResidentialDetail(r.id)}
+                              >
+                                {t("dashboard.platform.open")}
+                              </Button>
+                              <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setDeleteTarget(r)}>
+                                {t("platformAdmin.residentials.delete.button")}
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -166,6 +173,11 @@ export function PlatformResidentialsPage() {
         </div>
       </div>
 
+      <ResidentialDeleteDialog
+        residential={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDone={load}
+      />
       <ResidentialActivationDialog
         residential={activationTarget}
         onClose={() => setActivationTarget(null)}

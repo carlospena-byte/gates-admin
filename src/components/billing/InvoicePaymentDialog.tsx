@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog-sheet";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/LoadingStates";
@@ -26,7 +26,7 @@ interface InvoicePaymentDialogProps {
   invoice: ResidentialInvoice | null;
   isSubmitting: boolean;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (fields: { paidOn: string; method: PaymentMethod; reference: string; notes: string }) => Promise<boolean>;
+  onSubmit: (fields: { paidOn: string; method: PaymentMethod; reference: string; notes: string; amount: number }) => Promise<boolean>;
 }
 
 export function InvoicePaymentDialog({ invoice, isSubmitting, onOpenChange, onSubmit }: InvoicePaymentDialogProps) {
@@ -35,6 +35,7 @@ export function InvoicePaymentDialog({ invoice, isSubmitting, onOpenChange, onSu
   const [method, setMethod] = useState<PaymentMethod>("transfer");
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
+  const [amount, setAmount] = useState("");
 
   const invoiceId = invoice?.id;
   useEffect(() => {
@@ -43,10 +44,15 @@ export function InvoicePaymentDialog({ invoice, isSubmitting, onOpenChange, onSu
     setMethod("transfer");
     setReference("");
     setNotes("");
+    setAmount(invoice ? String(invoice.amount) : "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invoiceId]);
 
+  const amountNumber = Number(amount);
+  const amountInvalid = amount.trim() === "" || !Number.isFinite(amountNumber) || amountNumber < 0;
+
   const handleSubmit = async () => {
-    const ok = await onSubmit({ paidOn, method, reference: reference.trim(), notes: notes.trim() });
+    const ok = await onSubmit({ paidOn, method, reference: reference.trim(), notes: notes.trim(), amount: amountNumber });
     if (ok) onOpenChange(false);
   };
 
@@ -70,6 +76,19 @@ export function InvoicePaymentDialog({ invoice, isSubmitting, onOpenChange, onSu
               <dt className="font-medium">{t("platformBilling.dialog.amount")}</dt>
               <dd className="text-right font-medium">{formatCurrency(invoice.amount)}</dd>
             </dl>
+
+            <div className="space-y-1">
+              <Input
+                label={t("platformBilling.dialog.amountToCharge")}
+                type="number"
+                min={0}
+                step="0.01"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                disabled={isSubmitting}
+              />
+              <p className="text-xs text-muted-foreground">{t("platformBilling.dialog.amountHint")}</p>
+            </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <DatePicker
@@ -109,7 +128,7 @@ export function InvoicePaymentDialog({ invoice, isSubmitting, onOpenChange, onSu
               <p className="text-xs text-muted-foreground">{t("platformBilling.dialog.reactivateHint")}</p>
             )}
 
-            <Button onClick={handleSubmit} disabled={isSubmitting || paidOn === ""} className="w-full">
+            <Button onClick={handleSubmit} disabled={isSubmitting || paidOn === "" || amountInvalid} className="w-full">
               {isSubmitting ? <Spinner size="sm" /> : t("platformBilling.dialog.submit")}
             </Button>
           </>

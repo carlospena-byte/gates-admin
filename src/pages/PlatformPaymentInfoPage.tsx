@@ -4,6 +4,7 @@
  * Everything is billed in USD, so accounts carry no currency.
  */
 
+import { confirmDialog } from "@/lib/confirm";
 import { IconEdit, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -127,21 +128,18 @@ export function PlatformPaymentInfoPage() {
     await load();
   };
 
-  const confirmDelete = (account: PaymentAccount) => {
-    const toastId = toast(t("paymentInfo.account.deleteTitle", { name: account.label }), {
+  const askDeleteAccount = (account: PaymentAccount) => {
+    confirmDialog({
+      title: t("paymentInfo.account.deleteTitle", { name: account.label }),
       description: t("paymentInfo.account.deleteDescription"),
-      duration: Infinity,
-      action: {
-        label: t("common.delete"),
-        onClick: async () => {
-          toast.dismiss(toastId);
-          const result = await platformPaymentInfoService.deleteAccount(account.id);
-          if (!result.success) return void toast.error(result.error.message);
-          toast.success(t("paymentInfo.account.deleted"));
-          await load();
-        },
+      confirmLabel: t("common.delete"),
+      destructive: true,
+      onConfirm: async () => {
+        const result = await platformPaymentInfoService.deleteAccount(account.id);
+        if (!result.success) return void toast.error(result.error.message);
+        toast.success(t("paymentInfo.account.deleted"));
+        await load();
       },
-      cancel: { label: t("common.cancel"), onClick: () => toast.dismiss(toastId) },
     });
   };
 
@@ -252,7 +250,7 @@ export function PlatformPaymentInfoPage() {
                                   <Button size="icon" variant="ghost" aria-label={t("common.edit")} onClick={() => setEditing({ ...a })}>
                                     <IconEdit className="h-4 w-4" />
                                   </Button>
-                                  <Button size="icon" variant="ghost" aria-label={t("common.delete")} onClick={() => confirmDelete(a)}>
+                                  <Button size="icon" variant="ghost" aria-label={t("common.delete")} onClick={() => askDeleteAccount(a)}>
                                     <IconTrash className="h-4 w-4" />
                                   </Button>
                                 </div>

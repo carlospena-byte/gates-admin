@@ -16,8 +16,8 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useQuery } from "@/hooks";
 import { useI18n } from "@/i18n/useI18n";
-import { confirmActionToast } from "@/lib/confirmActionToast";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmAction } from "@/lib/confirm";
+import { confirmDelete } from "@/lib/confirm";
 import { useCreateIntent } from "@/lib/createIntent";
 import { amenitiesService, amenityImageService, authService } from "@/services";
 import { canManageResidential } from "@/state/useAccess";
@@ -91,7 +91,7 @@ export function AmenitiesPage({ residentialId, role }: { residentialId: string; 
 
     const confirmLabel = t("amenities.featured.confirm.action");
     if (amenity.is_featured) {
-      confirmActionToast(
+      confirmAction(
         t("amenities.featured.confirm.unsetTitle", { label: amenity.name }),
         t("amenities.featured.confirm.unsetDescription"),
         confirmLabel,
@@ -102,14 +102,14 @@ export function AmenitiesPage({ residentialId, role }: { residentialId: string; 
 
     const current = (amenities ?? []).find((a) => a.is_featured && a.id !== amenity.id);
     if (current) {
-      confirmActionToast(
+      confirmAction(
         t("amenities.featured.confirm.replaceTitle"),
         t("amenities.featured.confirm.replaceDescription", { current: current.name, label: amenity.name }),
         confirmLabel,
         () => apply(true),
       );
     } else {
-      confirmActionToast(
+      confirmAction(
         t("amenities.featured.confirm.setTitle", { label: amenity.name }),
         t("amenities.featured.confirm.setDescription"),
         confirmLabel,
@@ -119,7 +119,7 @@ export function AmenitiesPage({ residentialId, role }: { residentialId: string; 
   };
 
   const handleDelete = (id: string, name: string) => {
-    confirmDeleteToast(
+    confirmDelete(
       name,
       async () => {
         const result = await amenitiesService.delete(id);

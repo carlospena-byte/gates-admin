@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Spinner } from "@/components/LoadingStates";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { EditIcon, DeleteIcon } from "@/components/icons";
 import { useI18n } from "@/i18n/useI18n";
 import type { LocationTypeDefinition } from "@/types/unit-wizard.types";
@@ -56,7 +56,7 @@ export function LocationTypeTable({
   };
 
   const handleDelete = (id: string, name: string) => {
-    confirmDeleteToast(name, async () => {
+    confirmDelete(name, async () => {
       await onDelete(id);
     });
   };

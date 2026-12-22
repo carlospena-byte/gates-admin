@@ -54,6 +54,8 @@ export interface NewChargePayment {
   reference?: string | null;
   notes?: string | null;
   created_by?: string | null;
+  /** Finance account the money was deposited into; null/omitted = the residential's default. */
+  account_id?: string | null;
 }
 
 export interface BillingSummary {

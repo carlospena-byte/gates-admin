@@ -18,6 +18,7 @@ export { unitRentalService } from "./unitRentalService";
 export { unitRentalPaymentService } from "./unitRentalPaymentService";
 export { chargeService } from "./chargeService";
 export { billingService, monthToPeriod } from "./billingService";
+export { financeService } from "./financeService";
 export { chargeAssignmentService } from "./chargeAssignmentService";
 export { auditLogService } from "./auditLogService";
 export { vehicleService } from "./vehicleService";

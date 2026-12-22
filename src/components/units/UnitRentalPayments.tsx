@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/LoadingStates";
 import { DeleteIcon, PlusIcon } from "@/components/icons";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { formatCurrency } from "@/lib/utils";
 import { unitRentalPaymentService } from "@/services";
 import type { RentalPaymentStatus, UnitRentalPayment } from "@/types/unit-wizard.types";
@@ -198,7 +198,7 @@ export function UnitRentalPayments({
   };
 
   const handleDelete = (id: string) => {
-    confirmDeleteToast(t("rentals.payments.thisPayment"), async () => {
+    confirmDelete(t("rentals.payments.thisPayment"), async () => {
       const result = await unitRentalPaymentService.delete(id);
       if (!result.success) {
         toast.error(result.error.message);

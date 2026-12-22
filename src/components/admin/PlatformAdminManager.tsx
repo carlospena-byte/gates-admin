@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Spinner } from "@/components/LoadingStates";
 import { DeleteIcon } from "@/components/icons";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { platformAdminService, type PlatformAdminWithProfile } from "@/services";
 import { useI18n } from "@/i18n/useI18n";
 
@@ -68,7 +68,7 @@ export function PlatformAdminManager({ currentUserId }: { currentUserId?: string
   };
 
   const handleRemove = (userId: string, adminEmail: string) => {
-    confirmDeleteToast(adminEmail, async () => {
+    confirmDelete(adminEmail, async () => {
       const result = await platformAdminService.remove(userId);
       if (!result.success) {
         toast.error(result.error.message);

@@ -40,9 +40,17 @@ export function usePlatformBillingData() {
   const markPaid = useCallback(
     async (
       invoiceId: string,
-      fields: { paidOn: string; method: PaymentMethod; reference?: string; notes?: string },
+      fields: { paidOn: string; method: PaymentMethod; reference?: string; notes?: string; amount?: number },
     ): Promise<boolean> => {
       setIsSubmitting(true);
+      if (fields.amount !== undefined) {
+        const adjusted = await platformBillingService.updateInvoiceAmount(invoiceId, fields.amount);
+        if (!adjusted.success) {
+          setIsSubmitting(false);
+          toast.error(adjusted.error.message);
+          return false;
+        }
+      }
       const result = await platformBillingService.markPaid(invoiceId, fields);
       setIsSubmitting(false);
       if (!result.success) {

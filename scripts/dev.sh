@@ -41,7 +41,7 @@ docker compose -f docker-compose.mailpit.yml up -d
 if [[ "$MODE" == "development" ]]; then
   echo "Starting Supabase..."
   # Keep local stack light - exclude services that have health check issues
-  supabase start --workdir . --exclude realtime,storage-api,imgproxy,logflare,vector
+  supabase start --workdir . --exclude imgproxy,logflare,vector
 
   # Supabase auth reaches Mailpit by container name (see supabase/config.toml),
   # but `supabase start` recreates the auth container on its own network each

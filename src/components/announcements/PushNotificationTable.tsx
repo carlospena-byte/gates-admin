@@ -16,7 +16,7 @@ import {
 import { Spinner } from "@/components/LoadingStates";
 import { Pagination } from "@/components/Pagination";
 import { DeleteIcon } from "@/components/icons";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { usePaginatedSortedData } from "@/hooks/usePaginatedSortedData";
 import { useI18n } from "@/i18n/useI18n";
 import type {
@@ -164,7 +164,7 @@ export function PushNotificationTable({
                         variant="ghost"
                         disabled={isSubmitting || n.status === "sending"}
                         onClick={() =>
-                          confirmDeleteToast(n.title, async () => {
+                          confirmDelete(n.title, async () => {
                             await onDelete(n.id);
                           })
                         }

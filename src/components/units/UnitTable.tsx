@@ -22,7 +22,7 @@ import { SortableTableHead } from "@/components/SortableTableHead";
 import { usePaginatedSortedData } from "@/hooks/usePaginatedSortedData";
 import { getLocationFullPath } from "@/lib/locationHierarchy";
 import { formatCurrency } from "@/lib/utils";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { navigateToUnitDetail } from "@/config/routes";
 import { EditIcon, DeleteIcon, ChevronDownIcon, ChevronRightIcon } from "@/components/icons";
 import { useI18n } from "@/i18n/useI18n";
@@ -89,7 +89,7 @@ export function UnitTable({
   };
 
   const handleDelete = (id: string, name: string) => {
-    confirmDeleteToast(name, async () => {
+    confirmDelete(name, async () => {
       await onDelete(id);
     });
   };

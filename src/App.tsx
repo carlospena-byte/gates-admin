@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Toaster } from "sonner";
+import { ConfirmDialogHost } from "@/components/ConfirmDialogHost";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ import { BulletinsPage } from "@/pages/BulletinsPage";
 import { ReservationsPage } from "@/pages/ReservationsPage";
 import { AmenitiesPage } from "@/pages/AmenitiesPage";
 import { BillingPage } from "@/pages/BillingPage";
+import { FinancePage } from "@/pages/FinancePage";
 import { NotificationsPage } from "@/pages/NotificationsPage";
 import { UnitDetailPage } from "@/pages/UnitDetailPage";
 import { AddonDetailPage } from "@/pages/AddonDetailPage";
@@ -39,7 +41,7 @@ import { SuspendedResidentialScreen } from "@/components/SuspendedResidentialScr
 import { canManageResidential, useAccess } from "@/state/useAccess";
 import type { ResidentialRole } from "@/types/database.types";
 import { useSession } from "@/state/useSession";
-import {
+import { FINANCE_ROUTES,
   getCurrentRoute,
   getDefaultRouteForRole,
   getUnitIdFromHash,
@@ -401,6 +403,14 @@ export default function App() {
     );
   }
 
+  if (FINANCE_ROUTES.includes(currentRoute)) {
+    return (
+      <ResidentialFrame residentialId={access.residentialId} role={access.role} userEmail={session.user?.email}>
+        <FinancePage residentialId={access.residentialId} role={access.role} route={currentRoute} />
+      </ResidentialFrame>
+    );
+  }
+
   if (currentRoute === "unitDetail") {
     const unitId = getUnitIdFromHash();
     if (unitId) {
@@ -458,6 +468,7 @@ function AppFrame({ children }: { children: React.ReactNode }) {
     <div className="relative min-h-screen bg-background text-foreground">
       <MeshBackground />
       <div className="relative">{children}</div>
+      <ConfirmDialogHost />
       <Toaster
         richColors
         position="top-right"

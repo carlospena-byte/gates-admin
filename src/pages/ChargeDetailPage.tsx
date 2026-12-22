@@ -145,7 +145,7 @@ export function ChargeDetailPage({
 
       {canManage && (
         <Card>
-          <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">
+          <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-4 sm:pt-6">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{t("charges.generate.title")}</p>
               <p className="text-sm text-muted-foreground">

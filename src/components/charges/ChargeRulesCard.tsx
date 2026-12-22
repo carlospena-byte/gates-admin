@@ -18,7 +18,7 @@ import { Spinner } from "@/components/LoadingStates";
 import { DeleteIcon } from "@/components/icons";
 import { SegmentedControl } from "@/components/charges/SegmentedControl";
 import { LocationCombobox } from "@/components/units/LocationCombobox";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { getLocationFullPath, getUnitFullLabel } from "@/lib/locationHierarchy";
 import { formatCurrency } from "@/lib/utils";
 import type {
@@ -116,7 +116,7 @@ export function ChargeRulesCard({
   };
 
   const handleRemove = (rule: ChargeAssignment) => {
-    confirmDeleteToast(ruleTitle(rule), async () => {
+    confirmDelete(ruleTitle(rule), async () => {
       await onRemove(rule.id);
     });
   };

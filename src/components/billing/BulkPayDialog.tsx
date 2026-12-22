@@ -14,46 +14,65 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/ui/dialog-sheet";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/LoadingStates";
 import { formatCurrency } from "@/lib/utils";
 import type { Installment, PaymentMethod } from "@/types/billing.types";
 import { DatePicker } from "@/components/ui/date-picker";
+import { DepositAccountSelect } from "@/components/finance/DepositAccountSelect";
+import { todayIn } from "@/lib/timezones";
+import type { FinAccount } from "@/types/finance.types";
 
 const METHODS: PaymentMethod[] = ["cash", "transfer", "check", "other"];
-
-function today(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
 
 interface BulkPayDialogProps {
   open: boolean;
   installments: Installment[];
   isSubmitting: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (fields: { paidOn: string; method: PaymentMethod; reference: string }) => Promise<boolean>;
+  onConfirm: (fields: {
+    paidOn: string;
+    method: PaymentMethod;
+    reference: string;
+    accountId: string | null;
+  }) => Promise<boolean>;
+  /** Finance accounts a payment can be deposited into; empty while finance is off. */
+  accounts: FinAccount[];
+  defaultAccountId: string | null;
+  /** Residential timezone: the default payment date is "today" there. */
+  timezone: string;
 }
 
-export function BulkPayDialog({ open, installments, isSubmitting, onOpenChange, onConfirm }: BulkPayDialogProps) {
+export function BulkPayDialog({
+  open,
+  installments,
+  isSubmitting,
+  onOpenChange,
+  onConfirm,
+  accounts,
+  defaultAccountId,
+  timezone,
+}: BulkPayDialogProps) {
   const { t } = useI18n();
-  const [paidOn, setPaidOn] = useState(today);
+  const [paidOn, setPaidOn] = useState(() => todayIn(timezone));
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [reference, setReference] = useState("");
+  const [accountId, setAccountId] = useState("");
 
   useEffect(() => {
     if (!open) return;
-    setPaidOn(today());
+    setPaidOn(todayIn(timezone));
     setMethod("cash");
     setReference("");
-  }, [open]);
+    setAccountId(accounts.find((a) => a.id === defaultAccountId)?.id ?? accounts[0]?.id ?? "");
+  }, [open, accounts, defaultAccountId, timezone]);
 
   const total = installments.reduce((sum, i) => sum + i.balance, 0);
 
   const handleConfirm = async () => {
-    const ok = await onConfirm({ paidOn, method, reference: reference.trim() });
+    const ok = await onConfirm({ paidOn, method, reference: reference.trim(), accountId: accountId || null });
     if (ok) onOpenChange(false);
   };
 
@@ -93,6 +112,7 @@ export function BulkPayDialog({ open, installments, isSubmitting, onOpenChange, 
               disabled={isSubmitting}
             />
           </div>
+          <DepositAccountSelect accounts={accounts} value={accountId} onChange={setAccountId} disabled={isSubmitting} />
         </div>
 
         <DialogFooter>

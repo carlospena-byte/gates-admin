@@ -5,6 +5,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DEFAULT_TIMEZONE, monthIn } from "@/lib/timezones";
 import { toast } from "sonner";
 import { billingService, chargeService, locationService, unitService, monthToPeriod } from "@/services";
 import { useI18n } from "@/i18n/useI18n";
@@ -43,6 +44,7 @@ export function useBillingData(residentialId: string) {
   const [charges, setCharges] = useState<Charge[]>([]);
   const [units, setUnits] = useState<UnitWithWizardData[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
+  const [timezone, setTimezone] = useState<string>(DEFAULT_TIMEZONE);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -88,14 +90,20 @@ export function useBillingData(residentialId: string) {
   // Static lookups, loaded once.
   useEffect(() => {
     void (async () => {
-      const [chargesResult, unitsResult, locationsResult] = await Promise.all([
+      const [chargesResult, unitsResult, locationsResult, timezoneResult] = await Promise.all([
         chargeService.list(residentialId),
         unitService.listWithRelations(residentialId),
         locationService.list(residentialId),
+        chargeService.getTimezone(residentialId),
       ]);
       if (chargesResult.success) setCharges(chargesResult.data);
       if (unitsResult.success) setUnits(unitsResult.data);
       if (locationsResult.success) setLocations(locationsResult.data);
+      if (timezoneResult.success) {
+        setTimezone(timezoneResult.data);
+        // Still on the browser's current month (untouched) -> use the residential's.
+        setMonth((prev) => (prev === currentMonth() ? monthIn(timezoneResult.data) : prev));
+      }
     })();
   }, [residentialId]);
 
@@ -273,6 +281,7 @@ export function useBillingData(residentialId: string) {
   return {
     month,
     setMonth,
+    timezone,
     summary,
     periodRows,
     delinquents,

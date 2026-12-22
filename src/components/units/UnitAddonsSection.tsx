@@ -59,13 +59,13 @@ export function UnitAddonsSection({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <div>
-          <p className="text-sm font-medium">
+        <div className="space-y-1">
+          <h2 className="text-lg font-semibold leading-tight tracking-tight">
             {t("units.addons.title", { count: assignedItems.length })}
-          </p>
-          <p className="text-xs text-muted-foreground">{t("units.addons.description")}</p>
+          </h2>
+          <p className="text-sm text-muted-foreground">{t("units.addons.description")}</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => setSheetOpen(true)} disabled={disabled}>
           <PlusIcon /> <span className="ml-2">{t("units.addons.addButton")}</span>

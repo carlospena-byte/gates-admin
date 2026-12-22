@@ -14,7 +14,7 @@ import { Spinner } from "@/components/LoadingStates";
 import { Pagination } from "@/components/Pagination";
 import { PlusIcon, DeleteIcon, EditIcon } from "@/components/icons";
 import { IconCheck, IconX } from "@tabler/icons-react";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import { getServiceIcon, searchServiceIcons } from "@/lib/serviceIcons";
 import { IconPicker } from "@/components/amenities/IconPicker";
 import { usePaginatedSortedData } from "@/hooks/usePaginatedSortedData";
@@ -148,7 +148,7 @@ export function ServiceCatalogEditor({
   };
 
   const handleDelete = (id: string, serviceName: string) => {
-    confirmDeleteToast(serviceName, async () => {
+    confirmDelete(serviceName, async () => {
       await deleteService(id);
     });
   };

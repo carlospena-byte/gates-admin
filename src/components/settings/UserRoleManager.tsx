@@ -50,7 +50,7 @@ import {
 } from "@/components/ui/table";
 import { Spinner } from "@/components/LoadingStates";
 import { DeleteIcon } from "@/components/icons";
-import { confirmDeleteToast } from "@/lib/confirmDeleteToast";
+import { confirmDelete } from "@/lib/confirm";
 import {
   guardService,
   residentialUserService,
@@ -60,6 +60,7 @@ import { isGuardEmail } from "@/lib/guardAccount";
 import { requireSupabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/i18n/useI18n";
 import type { MessageKey } from "@/i18n/messages";
+import { isMessageKey } from "@/i18n/messages";
 import { useSession } from "@/state/useSession";
 import type { ResidentialRole } from "@/types/database.types";
 
@@ -72,7 +73,33 @@ const generatePin = () =>
 const memberName = (m: ResidentialUserWithProfile) =>
   [m.profiles?.first_name, m.profiles?.last_name].filter(Boolean).join(" ");
 
-const ALL_ROLES: ResidentialRole[] = ["owner", "admin", "security", "member"];
+/** What the picked role can and can't do, so it isn't chosen blind. */
+function RoleHelp({ role }: { role: ResidentialRole }) {
+  const { t } = useI18n();
+  const key = `settings.users.roleHelp.${role}`;
+  if (!isMessageKey(key)) return null;
+  return (
+    <div className="space-y-1.5 rounded-lg border bg-gates-subtle p-3 text-sm">
+      <p className="font-medium">{t("settings.users.roleHelp.title")}</p>
+      <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">
+        {t(key)
+          .split("\n")
+          .map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+      </ul>
+    </div>
+  );
+}
+
+const ALL_ROLES: ResidentialRole[] = [
+  "owner",
+  "admin",
+  "treasurer",
+  "board",
+  "security",
+  "member",
+];
 // Matches the "residential_users: admin manage limited" RLS policy exactly.
 const ADMIN_ASSIGNABLE_ROLES: ResidentialRole[] = [
   "admin",
@@ -101,6 +128,8 @@ export function UserRoleSettingsPanel({
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [email, setEmail] = useState("");
+  // Names are only asked when the email has no account yet.
+  const [needsName, setNeedsName] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [newRole, setNewRole] = useState<ResidentialRole>("admin");
@@ -166,45 +195,35 @@ export function UserRoleSettingsPanel({
   }, [residentialId]);
 
   const handleAdd = async () => {
-    if (!email.trim() || !firstName.trim() || !lastName.trim()) return;
+    if (!email.trim()) return;
     setIsSubmitting(true);
-
-    const lookup = await residentialUserService.findUserIdByEmail(email.trim());
-    if (!lookup.success) {
-      setIsSubmitting(false);
-      toast.error(lookup.error.message);
-      return;
-    }
-    if (!lookup.data) {
-      setIsSubmitting(false);
-      toast.error(t("settings.users.noAccountFound"));
-      return;
-    }
-
-    const result = await residentialUserService.add(
+    const result = await residentialUserService.addMember({
       residentialId,
-      lookup.data,
-      newRole,
-    );
+      email: email.trim(),
+      role: newRole,
+      ...(needsName
+        ? { firstName: firstName.trim(), lastName: lastName.trim() }
+        : {}),
+    });
+    setIsSubmitting(false);
     if (!result.success) {
-      setIsSubmitting(false);
       toast.error(result.error.message);
       return;
     }
-
-    const nameResult = await residentialUserService.setName(
-      residentialId,
-      lookup.data,
-      firstName.trim(),
-      lastName.trim(),
-    );
-    setIsSubmitting(false);
-    if (!nameResult.success) toast.error(nameResult.error.message);
-
+    if (result.data.status === "needs_name") {
+      setNeedsName(true);
+      toast.info(t("settings.users.newAccount"));
+      return;
+    }
+    if (result.data.status === "already_member") {
+      toast.error(t("settings.users.alreadyMember"));
+      return;
+    }
     toast.success(t("settings.users.memberAdded"));
     setEmail("");
     setFirstName("");
     setLastName("");
+    setNeedsName(false);
     setActiveSheet(null);
     await load();
   };
@@ -333,7 +352,7 @@ export function UserRoleSettingsPanel({
   };
 
   const handleRemove = (userId: string, memberEmail: string) => {
-    confirmDeleteToast(memberEmail, async () => {
+    confirmDelete(memberEmail, async () => {
       const result = await residentialUserService.remove(residentialId, userId);
       if (!result.success) {
         toast.error(result.error.message);
@@ -403,26 +422,41 @@ export function UserRoleSettingsPanel({
                 ))}
               </SelectContent>
             </Select>
-            <Input
-              label={t("common.firstName")}
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              disabled={isSubmitting}
-            />
-            <Input
-              label={t("common.lastName")}
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              disabled={isSubmitting}
-            />
+            <RoleHelp role={newRole} />
             <Input
               label={t("settings.users.addByEmail.label")}
               type="email"
               placeholder={t("settings.users.addByEmail.placeholder")}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setNeedsName(false);
+              }}
               disabled={isSubmitting}
             />
+            {needsName && (
+              <div className="space-y-4">
+                <p
+                  role="status"
+                  className="rounded-lg bg-gates-warning-bg px-3 py-2 text-sm text-gates-warning"
+                >
+                  {t("settings.users.newAccount")}
+                </p>
+                <Input
+                  autoFocus
+                  label={t("common.firstName")}
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  disabled={isSubmitting}
+                />
+                <Input
+                  label={t("common.lastName")}
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  disabled={isSubmitting}
+                />
+              </div>
+            )}
           </div>
           <SheetFooter>
             <Button
@@ -437,11 +471,14 @@ export function UserRoleSettingsPanel({
               disabled={
                 isSubmitting ||
                 !email.trim() ||
-                !firstName.trim() ||
-                !lastName.trim()
+                (needsName && (!firstName.trim() || !lastName.trim()))
               }
             >
-              {isSubmitting ? <Spinner size="sm" /> : t("common.add")}
+              {isSubmitting ? (
+                <Spinner size="sm" />
+              ) : (
+                t(needsName ? "settings.users.createAndAdd" : "common.add")
+              )}
             </Button>
           </SheetFooter>
         </SheetContent>
@@ -678,24 +715,20 @@ export function UserRoleSettingsPanel({
                           }
                           disabled={isSubmitting}
                         >
-                          <SelectTrigger className="w-32">
+                          <SelectTrigger className="w-44">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
                             {assignableRoles.map((r) => (
-                              <SelectItem
-                                key={r}
-                                value={r}
-                                className="capitalize"
-                              >
-                                {r}
+                              <SelectItem key={r} value={r}>
+                                {t(`role.${r}` as MessageKey)}
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       ) : (
-                        <Badge variant="secondary" className="capitalize">
-                          {member.role}
+                        <Badge variant="secondary">
+                          {t(`role.${memberRole}` as MessageKey)}
                         </Badge>
                       )}
                     </TableCell>

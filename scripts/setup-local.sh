@@ -20,7 +20,7 @@ supabase stop --workdir . || true
 # Start Supabase (minimal services for development)
 echo ""
 echo "🔵 Starting Supabase..."
-supabase start --workdir . --exclude realtime,storage-api,imgproxy,logflare,vector
+supabase start --workdir . --exclude imgproxy,logflare,vector
 
 # Get service role key from Supabase status
 echo ""

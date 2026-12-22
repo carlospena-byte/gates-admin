@@ -285,7 +285,11 @@ function SidebarBody({
                       </a>
                     </SidebarMenuButton>
                     {item.active && item.children && (
-                      <ul className="ml-[22px] mt-1 space-y-1 border-l border-gates-border pl-3">
+                      <ul
+                        // Each page mounts its own sidebar: bring the open section back into view.
+                        ref={(list) => list?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest" })}
+                        className="ml-[22px] mt-1 space-y-1 border-l border-gates-border pl-3"
+                      >
                         {item.children.map((child) => (
                           <li key={child.href}>
                             <a
@@ -664,12 +668,14 @@ export function AppSidebar({
   const badgeBySection: Record<string, number | undefined> = {
     billing: counts?.payments,
     operations: counts ? counts.incidents + counts.reservations : undefined,
+    finance: role === "board" || role === "owner" ? counts?.approvals : undefined,
   };
 
   const badgeByRoute: Partial<Record<string, number>> = {
     incidents: counts?.incidents,
     reservations: counts?.reservations,
     payments: counts?.payments,
+    financeSpending: badgeBySection.finance,
   };
 
   const residentialNavGroups: NavGroup[] = [
@@ -692,7 +698,7 @@ export function AppSidebar({
                 ? allowed.map((entry) => ({
                     href: ROUTES[entry.route].hash,
                     label: t(entry.labelKey),
-                    active: entry.route === currentRoute,
+                    active: entry.route === currentRoute || Boolean(entry.alsoActiveOn?.includes(currentRoute)),
                     badge: badgeByRoute[entry.route],
                   }))
                 : undefined,

@@ -45,4 +45,6 @@ export interface UpcomingCharge {
   amount: number;
   /** False when an open invoice already covers an upcoming date: the nightly job issues the next one. */
   can_issue_now: boolean;
+  /** Months covered by each invoice (1 monthly, 6 half-yearly, 12 yearly...); `amount` already covers the whole interval. */
+  billing_interval_months: number;
 }

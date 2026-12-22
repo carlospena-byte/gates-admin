@@ -4,9 +4,9 @@
  * arrears, and the full history, with KPIs on top.
  */
 
+import { confirmDialog } from "@/lib/confirm";
 import { IconDownload, IconRefresh, IconSearch } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import { AppSidebar } from "@/components/AppSidebar";
 import { BillingKpis } from "@/components/billing/BillingKpis";
 import { BulkPayDialog } from "@/components/billing/BulkPayDialog";
@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { navigateTo } from "@/config/routes";
 import { useBillingData } from "@/hooks/useBillingData";
+import { useFinanceAccounts } from "@/hooks/useFinanceAccounts";
 import { useI18n } from "@/i18n/useI18n";
 import { downloadCsv } from "@/lib/csv";
 import { downloadPaymentTemplate } from "@/lib/paymentImport";
@@ -57,6 +58,7 @@ export function BillingPage({ residentialId, role }: { residentialId: string; ro
   const {
     month,
     setMonth,
+    timezone,
     summary,
     periodRows,
     delinquents,
@@ -78,6 +80,10 @@ export function BillingPage({ residentialId, role }: { residentialId: string; ro
     setCancelled,
     generateMonth,
   } = useBillingData(residentialId);
+
+  // Finance accounts a payment can land in (empty while finance isn't activated).
+  const { settings: financeSettings, billingAccounts } = useFinanceAccounts(residentialId);
+  const defaultAccountId = financeSettings?.default_income_account_id ?? null;
 
   const [tab, setTab] = useState("period");
   const [search, setSearch] = useState("");
@@ -141,21 +147,15 @@ export function BillingPage({ residentialId, role }: { residentialId: string; ro
 
   const handleSetCancelled = (row: Installment) => {
     const cancel = row.status !== "cancelled";
-    const toastId = toast(
-      t(cancel ? "billing.cancel.confirmTitle" : "billing.cancel.reopenTitle", { charge: row.charge_name }),
-      {
-        description: t(cancel ? "billing.cancel.confirmDescription" : "billing.cancel.reopenDescription"),
-        duration: Infinity,
-        action: {
-          label: t(cancel ? "billing.table.cancel" : "billing.table.reopen"),
-          onClick: async () => {
-            toast.dismiss(toastId);
-            await setCancelled(row.id, cancel);
-          },
-        },
-        cancel: { label: t("common.cancel"), onClick: () => toast.dismiss(toastId) },
+    confirmDialog({
+      title: t(cancel ? "billing.cancel.confirmTitle" : "billing.cancel.reopenTitle", { charge: row.charge_name }),
+      description: t(cancel ? "billing.cancel.confirmDescription" : "billing.cancel.reopenDescription"),
+      confirmLabel: t(cancel ? "billing.table.cancel" : "billing.table.reopen"),
+      destructive: cancel,
+      onConfirm: async () => {
+        await setCancelled(row.id, cancel);
       },
-    );
+    });
   };
 
   const handleSinglePayment = async (fields: {
@@ -163,6 +163,7 @@ export function BillingPage({ residentialId, role }: { residentialId: string; ro
     paidOn: string;
     method: PaymentMethod;
     reference: string;
+    accountId: string | null;
   }): Promise<boolean> => {
     if (!paymentInstallment) return false;
     return recordPayments([
@@ -174,11 +175,17 @@ export function BillingPage({ residentialId, role }: { residentialId: string; ro
         method: fields.method,
         reference: fields.reference || null,
         created_by: session?.user?.id ?? null,
+        account_id: fields.accountId,
       },
     ]);
   };
 
-  const handleBulkPay = async (fields: { paidOn: string; method: PaymentMethod; reference: string }) => {
+  const handleBulkPay = async (fields: {
+    paidOn: string;
+    method: PaymentMethod;
+    reference: string;
+    accountId: string | null;
+  }) => {
     const ok = await recordPayments(
       selectedRows.map((row) => ({
         residential_id: residentialId,
@@ -188,6 +195,7 @@ export function BillingPage({ residentialId, role }: { residentialId: string; ro
         method: fields.method,
         reference: fields.reference || null,
         created_by: session?.user?.id ?? null,
+        account_id: fields.accountId,
       })),
     );
     if (ok) setSelectedIds(new Set());
@@ -306,7 +314,7 @@ export function BillingPage({ residentialId, role }: { residentialId: string; ro
           </Card>
 
           <Card>
-            <CardContent className="pt-6">
+            <CardContent className="pt-4 sm:pt-6">
               <Tabs value={tab} onValueChange={setTab} className="space-y-4">
                 <TabsList>
                   <TabsTrigger value="period">{t("billing.tabs.period")}</TabsTrigger>
@@ -494,6 +502,9 @@ export function BillingPage({ residentialId, role }: { residentialId: string; ro
           if (!open) setPaymentId(null);
         }}
         onSubmit={handleSinglePayment}
+        timezone={timezone}
+        accounts={billingAccounts}
+        defaultAccountId={defaultAccountId}
         onDeletePayment={deletePayment}
       />
 
@@ -522,6 +533,9 @@ export function BillingPage({ residentialId, role }: { residentialId: string; ro
         isSubmitting={isSubmitting}
         onOpenChange={setBulkOpen}
         onConfirm={handleBulkPay}
+        timezone={timezone}
+        accounts={billingAccounts}
+        defaultAccountId={defaultAccountId}
       />
     </div>
   );

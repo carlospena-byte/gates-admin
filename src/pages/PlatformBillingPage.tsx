@@ -6,9 +6,9 @@
  * next billing cycle) and residentials still in trial.
  */
 
+import { confirmDialog } from "@/lib/confirm";
 import { IconRefresh, IconSearch } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import { AppSidebar } from "@/components/AppSidebar";
 import { InvoicePaymentDialog } from "@/components/billing/InvoicePaymentDialog";
 import { Pagination } from "@/components/Pagination";
@@ -70,22 +70,20 @@ export function PlatformBillingPage() {
   const payingInvoice = payingId ? invoices.find((i) => i.id === payingId) ?? null : null;
 
   const handleReopen = (row: ResidentialInvoice) => {
-    const toastId = toast(t("platformBilling.reopen.title", { name: row.residential_name }), {
+    confirmDialog({
+      title: t("platformBilling.reopen.title", { name: row.residential_name }),
       description: t("platformBilling.reopen.description"),
-      duration: Infinity,
-      action: {
-        label: t("platformBilling.action.reopen"),
-        onClick: async () => {
-          toast.dismiss(toastId);
-          await reopen(row.id);
-        },
+      confirmLabel: t("platformBilling.action.reopen"),
+      onConfirm: async () => {
+        await reopen(row.id);
       },
-      cancel: { label: t("common.cancel"), onClick: () => toast.dismiss(toastId) },
     });
   };
 
-  const handlePay = async (fields: { paidOn: string; method: PaymentMethod; reference: string; notes: string }) =>
-    payingInvoice ? markPaid(payingInvoice.id, fields) : false;
+  const handlePay = async (fields: { paidOn: string; method: PaymentMethod; reference: string; notes: string; amount: number }) =>
+    payingInvoice
+      ? markPaid(payingInvoice.id, { ...fields, amount: fields.amount !== payingInvoice.amount ? fields.amount : undefined })
+      : false;
 
   const residentialState = (row: ResidentialInvoice) => {
     if (!row.residential_is_active) {
@@ -184,7 +182,7 @@ export function PlatformBillingPage() {
           </Card>
 
           <Card>
-            <CardContent className="space-y-4 pt-6">
+            <CardContent className="space-y-4 pt-4 sm:pt-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
                   <TabsList>
@@ -241,7 +239,14 @@ export function PlatformBillingPage() {
                             <TableCell>{fmtDate(r.trial_ends_at)}</TableCell>
                             <TableCell>{fmtDate(r.next_due_date)}</TableCell>
                             <TableCell>{r.units}</TableCell>
-                            <TableCell>{formatCurrency(r.amount)}</TableCell>
+                            <TableCell>
+                              {formatCurrency(r.amount)}
+                              {r.billing_interval_months > 1 ? (
+                                <span className="block text-xs text-muted-foreground">
+                                  {t("platformBilling.interval.every", { count: r.billing_interval_months })}
+                                </span>
+                              ) : null}
+                            </TableCell>
                             <TableCell>
                               {r.in_trial ? (
                                 <StatusBadge tone="info">{t("platformBilling.upcoming.inTrial")}</StatusBadge>

@@ -86,9 +86,15 @@ export default {
           "0%, 70%, 100%": { opacity: "1" },
           "20%, 50%": { opacity: "0" },
         },
+        // Landing-style entrance: rises into place with the landing's ease-out curve.
+        "login-rise": {
+          from: { opacity: "0", transform: "translateY(14px)" },
+          to: { opacity: "1", transform: "none" },
+        },
       },
       animation: {
         "caret-blink": "caret-blink 1.25s ease-out infinite",
+        "login-rise": "login-rise .8s cubic-bezier(.23,1,.32,1) both",
       },
     },
   },

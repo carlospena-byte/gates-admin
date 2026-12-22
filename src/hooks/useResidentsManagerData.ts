@@ -137,16 +137,40 @@ export function useResidentsManagerData(residentialId: string) {
     [reload, t],
   );
 
-  const toggleActive = useCallback(
-    async (id: string, currentStatus: boolean) => {
-      const result = await unitResidentService.toggleActive(id, currentStatus);
+  const setOwner = useCallback(
+    async (resident: { id: string; full_name: string | null }, isOwner: boolean): Promise<boolean> => {
+      const result = await unitResidentService.setOwner(resident.id, isOwner);
       if (!result.success) {
         toast.error(result.error.message);
-        return;
+        return false;
+      }
+      toast.success(
+        t(isOwner ? "residents.owner.setSuccess" : "residents.owner.unsetSuccess", { name: resident.full_name ?? "" }),
+      );
+      await reload();
+      return true;
+    },
+    [reload, t],
+  );
+
+  // Deactivating revokes access and closes the mobile session but keeps the
+  // resident's data; reactivating restores access if they had it.
+  const setResidentActive = useCallback(
+    async (id: string, active: boolean): Promise<boolean> => {
+      const result = await unitResidentService.setResidentActive(id, active);
+      if (!result.success) {
+        toast.error(result.error.message);
+        return false;
+      }
+      if (active) {
+        toast.success(result.data ? t("residents.reactivate.restoredAccess") : t("residents.reactivate.success"));
+      } else {
+        toast.success(result.data ? t("residents.deactivate.revokedAccess") : t("residents.deactivate.success"));
       }
       await reload();
+      return true;
     },
-    [reload],
+    [reload, t],
   );
 
   return {
@@ -159,7 +183,8 @@ export function useResidentsManagerData(residentialId: string) {
     createResidentAndInvite,
     deleteResident,
     updateResident,
-    toggleActive,
+    setResidentActive,
+    setOwner,
     inviteResident,
   };
 }

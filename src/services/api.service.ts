@@ -214,6 +214,30 @@ export const residentialService = {
 // ============================================================================
 
 export const residentialUserService = {
+  /**
+   * Gives an email a role, creating the account when there is none (names are
+   * only needed then). Runs in the add-member edge function.
+   */
+  addMember(input: {
+    residentialId: string;
+    email: string;
+    role: ResidentialRole;
+    firstName?: string;
+    lastName?: string;
+  }): Promise<ApiResult<{ status: "added" | "already_member" | "needs_name" }>> {
+    return wrapResult("Failed to add the user", async () => {
+      const { data, error } = await requireSupabase().functions.invoke<{
+        status: "added" | "already_member" | "needs_name";
+      }>("add-member", { body: input });
+      if (error || !data) {
+        const context = (error as { context?: unknown } | null)?.context;
+        const body = context instanceof Response ? await context.json().catch(() => null) : null;
+        throw new Error(body?.error ?? error?.message ?? "No response");
+      }
+      return data;
+    });
+  },
+
   listByResidential(residentialId: string): Promise<ApiResult<ResidentialUserWithProfile[]>> {
     return wrapResult("Failed to list residential users", async () => {
       const rows = await unwrap<ResidentialUserWithProfile[]>(
@@ -364,6 +388,20 @@ function toUnitWithOwner(
   };
 }
 
+/**
+ * Email of each unit's owner — the resident flagged is_owner (one per unit).
+ * Units without an owner are absent from the map.
+ */
+async function fetchOwnerEmails(unitIds: string[]): Promise<Map<string, string | null>> {
+  const owners = new Map<string, string | null>();
+  if (unitIds.length === 0) return owners;
+  const rows = await unwrap<{ unit_id: string; email: string | null }[]>(
+    requireSupabase().from("unit_residents").select("unit_id,email").eq("is_owner", true).in("unit_id", unitIds),
+  );
+  for (const row of rows ?? []) owners.set(row.unit_id, row.email ?? null);
+  return owners;
+}
+
 export const unitService = {
   listByResidential(residentialId: string): Promise<ApiResult<UnitWithOwner[]>> {
     return wrapResult("Failed to list units", async () => {
@@ -382,25 +420,8 @@ export const unitService = {
       );
 
       const rows = units ?? [];
-      const ownerIds = Array.from(
-        new Set(rows.map((u) => u.owner_user_id).filter(Boolean) as string[]),
-      );
-
-      const profileEmailByUserId = new Map<string, string | null>();
-      if (ownerIds.length > 0) {
-        const profiles = await unwrap<{ user_id: string; email: string | null }[]>(
-          requireSupabase().from("profiles").select("user_id,email").in("user_id", ownerIds),
-        );
-        for (const profile of profiles ?? []) {
-          profileEmailByUserId.set(profile.user_id, profile.email ?? null);
-        }
-      }
-
-      return rows.map((unit) => {
-        const ownerId = unit.owner_user_id;
-        const email = ownerId ? profileEmailByUserId.get(ownerId) ?? null : null;
-        return toUnitWithOwner(unit, email);
-      });
+      const ownerEmailByUnitId = await fetchOwnerEmails(rows.map((u) => u.id));
+      return rows.map((unit) => toUnitWithOwner(unit, ownerEmailByUnitId.get(unit.id) ?? null));
     });
   },
 
@@ -422,14 +443,8 @@ export const unitService = {
 
       if (!unit) return null;
 
-      const ownerId = unit.owner_user_id;
-      if (!ownerId) return toUnitWithOwner(unit, null);
-
-      const profile = await unwrap<{ email: string | null } | null>(
-        requireSupabase().from("profiles").select("email").eq("user_id", ownerId).maybeSingle(),
-      );
-
-      return toUnitWithOwner(unit, profile?.email ?? null);
+      const ownerEmailByUnitId = await fetchOwnerEmails([unit.id]);
+      return toUnitWithOwner(unit, ownerEmailByUnitId.get(unit.id) ?? null);
     });
   },
 
@@ -482,11 +497,7 @@ export const unitService = {
       const unitIds = unitsData.map((u) => u.id);
       const unitTypeIds = unitsData.map((u) => u.unit_type_id).filter(Boolean) as string[];
       const locationIds = unitsData.map((u) => u.location_id).filter(Boolean) as string[];
-      const ownerIds = Array.from(
-        new Set(unitsData.map((u) => u.owner_user_id).filter(Boolean) as string[]),
-      );
-
-      const [unitTypesResult, locationsResult, unitAddonsResult, profilesResult] = await Promise.all([
+      const [unitTypesResult, locationsResult, unitAddonsResult, ownerEmailByUnitId] = await Promise.all([
         unitTypeIds.length > 0
           ? supabase.from("unit_types").select("*").in("id", unitTypeIds)
           : Promise.resolve({ data: [], error: null }),
@@ -494,30 +505,22 @@ export const unitService = {
           ? supabase.from("locations").select("*").in("id", locationIds)
           : Promise.resolve({ data: [], error: null }),
         supabase.from("unit_addons").select("*, addon_items(*, addons(*))").in("unit_id", unitIds),
-        ownerIds.length > 0
-          ? supabase.from("profiles").select("user_id,email").in("user_id", ownerIds)
-          : Promise.resolve({ data: [], error: null }),
+        fetchOwnerEmails(unitIds),
       ]);
 
       if (unitTypesResult.error) throw unitTypesResult.error;
       if (locationsResult.error) throw locationsResult.error;
       if (unitAddonsResult.error) throw unitAddonsResult.error;
-      if (profilesResult.error) throw profilesResult.error;
 
       const unitTypesMap = new Map((unitTypesResult.data || []).map((ut) => [ut.id, ut]));
       const locationsMap = new Map((locationsResult.data || []).map((loc) => [loc.id, loc]));
-      const profileEmailByUserId = new Map(
-        (profilesResult.data || []).map((p) => [p.user_id, p.email]),
-      );
 
       const unitsWithRelations = unitsData.map((unit) => ({
         ...unit,
         unit_types: unit.unit_type_id ? unitTypesMap.get(unit.unit_type_id) : undefined,
         locations: unit.location_id ? locationsMap.get(unit.location_id) : undefined,
         unit_addons: (unitAddonsResult.data || []).filter((ua) => ua.unit_id === unit.id),
-        profiles: unit.owner_user_id
-          ? { email: profileEmailByUserId.get(unit.owner_user_id) ?? "" }
-          : undefined,
+        profiles: ownerEmailByUnitId.has(unit.id) ? { email: ownerEmailByUnitId.get(unit.id) ?? "" } : undefined,
       }));
 
       return unitsWithRelations as unknown as UnitWithWizardData[];

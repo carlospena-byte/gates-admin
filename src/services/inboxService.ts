@@ -12,6 +12,8 @@ export interface PendingCounts {
   reservations: number;
   /** Open admin alerts (e.g. a paid booking the resident cancelled). */
   alerts: number;
+  /** Expenses waiting for approval (only visible to finance roles). */
+  approvals: number;
 }
 
 export interface AdminAlertPayment {
@@ -73,7 +75,7 @@ export const inboxService = {
   getPendingCounts(residentialId: string): Promise<ApiResult<PendingCounts>> {
     return wrapResult("Failed to load pending counts", async () => {
       const client = requireSupabase();
-      const [payments, incidents, reservations, alerts] = await Promise.all([
+      const [payments, incidents, reservations, alerts, approvals] = await Promise.all([
         client
           .from("unit_rental_payments")
           .select("id", { count: "exact", head: true })
@@ -95,8 +97,14 @@ export const inboxService = {
           .eq("residential_id", residentialId)
           .is("read_at", null)
           .is("archived_at", null),
+        // fin_approvals isn't in the generated types either.
+        (client as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+          .from("fin_approvals")
+          .select("id", { count: "exact", head: true })
+          .eq("residential_id", residentialId)
+          .eq("status", "pending"),
       ]);
-      for (const result of [payments, incidents, reservations, alerts]) {
+      for (const result of [payments, incidents, reservations, alerts, approvals]) {
         if (result.error) throw result.error;
       }
       return {
@@ -104,6 +112,7 @@ export const inboxService = {
         incidents: incidents.count ?? 0,
         reservations: reservations.count ?? 0,
         alerts: alerts.count ?? 0,
+        approvals: approvals.count ?? 0,
       };
     });
   },

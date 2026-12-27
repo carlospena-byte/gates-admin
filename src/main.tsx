@@ -5,6 +5,9 @@ import "./index.css";
 import App from "./App.tsx";
 import { I18nProvider } from "@/i18n/provider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { initAnalytics } from "@/lib/analytics";
+
+initAnalytics();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

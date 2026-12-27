@@ -35,6 +35,7 @@ import { UnitDetailPage } from "@/pages/UnitDetailPage";
 import { AddonDetailPage } from "@/pages/AddonDetailPage";
 import { ChargeDetailPage } from "@/pages/ChargeDetailPage";
 import { FastlanePublicPage } from "@/pages/FastlanePublicPage";
+import { syncAnalyticsUser, trackPageview } from "@/lib/analytics";
 import { useI18n } from "@/i18n/useI18n";
 import { isMessageKey } from "@/i18n/messages";
 import { SuspendedResidentialScreen } from "@/components/SuspendedResidentialScreen";
@@ -62,6 +63,7 @@ export default function App() {
   useEffect(() => {
     function onHashChange() {
       setCurrentRoute(getCurrentRoute());
+      trackPageview();
     }
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
@@ -87,6 +89,20 @@ export default function App() {
     enabled: isSupabaseConfigured && currentRoute !== "fastlanePublic" && Boolean(session?.user),
     refreshKey: currentRoute,
   });
+
+  // PostHog: identify by user id (no PII) once the session/access is known.
+  const analyticsUserId = session?.user?.id ?? null;
+  const accessKind = access?.kind;
+  const accessRole = access && "role" in access ? access.role : undefined;
+  const accessResidentialId = access && "residentialId" in access ? access.residentialId : undefined;
+  useEffect(() => {
+    if (sessionLoading) return;
+    syncAnalyticsUser(analyticsUserId, {
+      access_kind: accessKind,
+      role: accessRole,
+      residential_id: accessResidentialId,
+    });
+  }, [sessionLoading, analyticsUserId, accessKind, accessRole, accessResidentialId]);
 
   if (currentRoute === "fastlanePublic") {
     return (
